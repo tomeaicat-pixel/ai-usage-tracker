@@ -66,7 +66,8 @@ In the frontend, keep these lists and their TypeScript types in one place under 
 
 Security lives in the database. Hiding a button or redirecting a route is only for usability.
 
-- Row Level Security is on for every table, including new ones.
+- Row Level Security is on for every table. Each migration that creates a table enables RLS on it explicitly; do not rely on Supabase project settings.
+- New tables are not exposed to the API automatically. Each migration that creates a table also grants `authenticated` only the access it needs, and grants `anon` none. A "permission denied" error usually means a missing grant, not a wrong policy.
 - Employees can read, create, edit and delete only their own use cases.
 - Employees can never set or change `status` or `manager_comment`, on insert or update, even on their own rows. RLS works per row, not per column, so this needs a trigger or database function. Explain the options to the user before writing it.
 - Managers can read all use cases, but on other people's they change only `status` and `manager_comment`.
