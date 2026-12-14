@@ -24,7 +24,9 @@ npm run build      # type-check and production build, must pass before merging
 npm run preview    # serve the production build locally
 ```
 
-For local setup, copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+For local setup, copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Tests and the build must also pass without a `.env`.
+
+Node 24 is set in `.nvmrc`, which Netlify also uses. `npm test` starts Vitest through `scripts/vitest.mjs`, because Vitest fails on Windows when the terminal path starts with a lowercase drive letter (`d:\`). Do not replace it with plain `vitest run`.
 
 ## Folder structure
 
@@ -37,6 +39,7 @@ src/
   components/           shared UI components
   pages/                one component per route
   lib/                  Supabase client, data access, shared constants and types
+scripts/                development scripts (Vitest launcher)
 supabase/migrations/    SQL for schema, triggers and RLS policies
 tests/                  all tests
 ```
@@ -84,6 +87,7 @@ When a change touches the database, test that forbidden actions fail, not only t
 - Total hours saved and hours by department count only use cases with status `In use`.
 - Department totals use the department on the use case, not the author's profile.
 - Every page that loads data has loading, empty and error states.
+- Get the Supabase client with `getSupabase()` from `src/lib/supabase.ts`, and call it only when it is needed, not at module level. It throws an error naming any missing variable, so a call at module level would break every page.
 
 ## Database changes
 
