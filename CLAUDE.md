@@ -1,0 +1,107 @@
+# AI Use-Case Tracker
+
+A web app where employees log how they use AI at work and managers review the entries. It shows how many hours per week AI saves the company, by tool and by department.
+
+The project is built one feature at a time from specs in `_specs/`. Parts of this file describe the target setup; if something is not in the repo yet, its feature has not been built.
+
+## Stack
+
+- Vite + React + TypeScript (strict mode) + React Router
+- Tailwind CSS
+- supabase-js, with Supabase for auth and the Postgres database
+- Vitest + React Testing Library
+- Netlify, deploying automatically from `main`
+
+Everything must run on free tiers. Ask before adding a dependency.
+
+## Commands
+
+```bash
+npm install        # install dependencies
+npm run dev        # run the app locally
+npm test           # run the tests once
+npm run build      # type-check and production build, must pass before merging
+npm run preview    # serve the production build locally
+```
+
+For local setup, copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+## Folder structure
+
+```
+_specs/                 feature specs, created with /spec from template.md
+.claude/commands/       custom commands (/spec)
+.claude/skills/         custom skills, one folder each with a SKILL.md
+public/_redirects       Netlify rule: /* /index.html 200
+src/
+  components/           shared UI components
+  pages/                one component per route
+  lib/                  Supabase client, data access, shared constants and types
+supabase/migrations/    SQL for schema, triggers and RLS policies
+tests/                  all tests
+```
+
+## Roles
+
+- **employee**: the default for every sign-up. Manages only their own use cases.
+- **manager**: everything an employee can do, plus seeing all use cases, changing status and comment, and the dashboard. Set by hand in the Supabase dashboard, never chosen in the app.
+
+## Data model
+
+Do not rename these tables or columns. Adding columns is allowed.
+
+- **departments**: `id`, `name`
+- **profiles**: `id` (references `auth.users`), `full_name`, `department_id`, `role`, `created_at`
+- **use_cases**: `id`, `user_id` (references `profiles`), `title`, `problem`, `ai_tool`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
+
+Allowed values, spelled exactly like this:
+
+- `role`: `employee`, `manager`
+- `ai_tool`: `ChatGPT`, `Claude`, `Copilot`, `Gemini`, `Other`
+- `status`: `Idea` (default), `Testing`, `In use`, `Rejected`
+
+In the frontend, keep these lists and their TypeScript types in one place under `src/lib/`. They must match the database constraints. Avoid `any`.
+
+## Security rules
+
+Security lives in the database. Hiding a button or redirecting a route is only for usability.
+
+- Row Level Security is on for every table, including new ones.
+- Employees can read, create, edit and delete only their own use cases.
+- Employees can never set or change `status` or `manager_comment`, on insert or update, even on their own rows. RLS works per row, not per column, so this needs a trigger or database function. Explain the options to the user before writing it.
+- Managers can read all use cases, but on other people's they change only `status` and `manager_comment`.
+- Users cannot change their own `role`. New profiles always get `employee`, whatever the sign-up request contains.
+- All logged-in users can read `departments`. Logged-out visitors cannot.
+- The frontend uses only the anon (publishable) key. The `service_role` key never goes into the code, the repository or Netlify.
+- Never commit `.env`. `.env.example` has variable names only.
+
+When a change touches the database, test that forbidden actions fail, not only that allowed ones work.
+
+## Behavior to keep in mind
+
+- My use cases shows only the logged-in user's items. Filter by user in the query, because managers can read every row.
+- Total hours saved and hours by department count only use cases with status `In use`.
+- Department totals use the department on the use case, not the author's profile.
+- Every page that loads data has loading, empty and error states.
+
+## Database changes
+
+- Make every schema, trigger or policy change in a new file in `supabase/migrations/`. Do not edit a migration that has already been applied.
+- The user runs migrations in the Supabase SQL editor. Say clearly when one needs to be run.
+
+## Workflow
+
+1. Start from an up-to-date `main` with a clean working tree.
+2. Run `/spec <feature description>`. It creates the spec and its `claude/feature/<slug>` branch.
+3. Resolve the spec's open questions with the user, then plan before coding.
+4. Build only what the spec covers, with tests in `tests/`.
+5. Run `npm test` and `npm run build`.
+6. Merge into `main` through a GitHub pull request.
+
+Git rules:
+
+- Never commit features directly to `main`. It must always be deployable.
+- Make small commits with messages that say what changed.
+- Commit the spec with its feature.
+
+Update this file in the same pull request whenever the stack, structure, commands, tables or rules change.
