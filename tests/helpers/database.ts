@@ -1,0 +1,82 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+
+const MIGRATIONS = 'supabase/migrations'
+
+// The parts of Supabase that the migrations use. Like older Supabase projects,
+// it gives the API roles full access to every new table and function, so a
+// migration that forgets to take access away makes a test fail.
+const SUPABASE = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role supabase_auth_admin nologin;
+
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    raw_user_meta_data jsonb
+  );
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+
+  grant usage on schema auth to anon, authenticated, supabase_auth_admin;
+  grant all on auth.users to supabase_auth_admin;
+  grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public
+    grant all on tables to anon, authenticated;
+  alter default privileges in schema public
+    grant all on functions to anon, authenticated;
+`
+
+type Row = Record<string, unknown>
+
+/** Runs one statement and returns its rows. */
+export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>
+
+export interface TestDatabase {
+  /** Dashboard-level access, like the SQL editor. */
+  admin: Query
+  /** An API request without a login. */
+  visitor: Query
+  /** API requests from a logged-in user. */
+  as: (userId: string) => Query
+  /** Signs a user up the way Supabase Auth does, and returns their id. */
+  signUp: (metadata?: Row | null) => Promise<string>
+  migrate: () => Promise<void>
+  close: () => Promise<void>
+}
+
+/** An empty in-memory Supabase-like database. Call migrate() to build it. */
+export async function createDatabase(): Promise<TestDatabase> {
+  const db = await PGlite.create()
+  await db.exec(SUPABASE)
+
+  const queryAs =
+    (role: string, userId = ''): Query =>
+    (sql, params) =>
+      db.transaction(async (tx) => {
+        await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId])
+        await tx.exec(`set local role ${role}`)
+        return (await tx.query<Row>(sql, params)).rows
+      })
+
+  return {
+    admin: async (sql, params) => (await db.query<Row>(sql, params)).rows,
+    visitor: queryAs('anon'),
+    as: (userId) => queryAs('authenticated', userId),
+    signUp: async (metadata = null) => {
+      const [user] = await queryAs('supabase_auth_admin')(
+        'insert into auth.users (raw_user_meta_data) values ($1) returning id',
+        [metadata],
+      )
+      return String(user.id)
+    },
+    migrate: async () => {
+      for (const file of readdirSync(MIGRATIONS).sort()) {
+        await db.exec(readFileSync(`${MIGRATIONS}/${file}`, 'utf8'))
+      }
+    },
+    close: () => db.close(),
+  }
+}
