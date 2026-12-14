@@ -78,6 +78,106 @@ const readRoleDefault = async (userId: string) => {
   return { data: role ? { role } : null, error: null as Error | null }
 }
 
+export type Row = Record<string, unknown>
+type Table = 'use_cases' | 'departments'
+
+/**
+ * The rows in the database. Every request can reach all of them, like a
+ * manager's, so a request that forgets to filter by user makes a test fail.
+ */
+export const tables: Record<Table, Row[]> = { use_cases: [], departments: [] }
+
+interface DataRequest {
+  table: Table
+  action: 'select' | 'insert' | 'update' | 'delete'
+  values?: Row
+  filters: Row
+}
+interface DataResponse {
+  data: Row[] | null
+  error: unknown
+}
+
+const dataDefault = async ({
+  table,
+  action,
+  values,
+  filters,
+}: DataRequest): Promise<DataResponse> => {
+  const matches = (row: Row) =>
+    Object.entries(filters).every(([column, value]) => row[column] === value)
+
+  if (action === 'insert') {
+    tables[table].push({
+      id: crypto.randomUUID(),
+      status: 'Idea',
+      manager_comment: null,
+      created_at: new Date().toISOString(),
+      ...values,
+    })
+    return { data: null, error: null }
+  }
+  const found = tables[table].filter(matches)
+  if (action === 'update') for (const row of found) Object.assign(row, values)
+  if (action === 'delete') tables[table] = tables[table].filter((row) => !matches(row))
+  return { data: found.map((row) => ({ ...row })), error: null }
+}
+
+/** Collects a request the way the real client does, and sends it when awaited. */
+class QueryBuilder implements PromiseLike<DataResponse> {
+  private request: DataRequest
+  private sortBy?: { column: string; ascending: boolean }
+
+  constructor(table: Table) {
+    this.request = { table, action: 'select', filters: {} }
+  }
+
+  // Also used after update(), where it only asks for the changed rows.
+  select(_columns: string) {
+    return this
+  }
+  insert(values: Row) {
+    return this.change('insert', values)
+  }
+  update(values: Row) {
+    return this.change('update', values)
+  }
+  delete() {
+    return this.change('delete')
+  }
+  eq(column: string, value: unknown) {
+    this.request.filters[column] = value
+    return this
+  }
+  order(column: string, { ascending = true } = {}) {
+    this.sortBy = { column, ascending }
+    return this
+  }
+  async maybeSingle() {
+    const { data, error } = await this
+    if (data && data.length > 1) throw new Error('More than one row')
+    return { data: data?.[0] ?? null, error }
+  }
+  then<A = DataResponse, B = never>(
+    onResolve?: ((response: DataResponse) => A | PromiseLike<A>) | null,
+    onReject?: ((reason: unknown) => B | PromiseLike<B>) | null,
+  ): Promise<A | B> {
+    return this.send().then(onResolve, onReject)
+  }
+
+  private change(action: DataRequest['action'], values?: Row) {
+    this.request = { ...this.request, action, values }
+    return this
+  }
+  private async send(): Promise<DataResponse> {
+    const { data, error } = await requests.data(this.request)
+    if (!data || !this.sortBy) return { data, error }
+    const { column, ascending } = this.sortBy
+    const sorted = data.toSorted((a, b) => String(a[column]).localeCompare(String(b[column])))
+    return { data: ascending ? sorted : sorted.reverse(), error }
+  }
+}
+
 type Result<T extends (...args: never[]) => Promise<{ error: unknown }>> = Promise<
   Omit<Awaited<ReturnType<T>>, 'error'> & { error: Error | null }
 >
@@ -88,6 +188,8 @@ export const requests = {
   logIn: vi.fn<(credentials: Credentials) => Result<typeof logInDefault>>(),
   signOut: vi.fn<typeof signOutDefault>(),
   readRole: vi.fn<typeof readRoleDefault>(),
+  /** Every request to the use_cases and departments tables. */
+  data: vi.fn<typeof dataDefault>(),
 }
 
 export function resetSupabase() {
@@ -96,6 +198,9 @@ export function resetSupabase() {
   listeners.clear()
   storedUser = null
   setupError = null
+  tables.use_cases = []
+  tables.departments = []
+  requests.data.mockReset().mockImplementation(dataDefault)
   requests.signUp.mockReset().mockImplementation(signUpDefault)
   requests.logIn.mockReset().mockImplementation(logInDefault)
   requests.signOut.mockReset().mockImplementation(signOutDefault)
@@ -121,16 +226,19 @@ const client = {
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } }
     },
   },
-  from: (table: string) => ({
-    select: (_columns: string) => ({
-      eq: (column: string, value: string) => ({
-        maybeSingle: () => {
-          if (table !== 'profiles' || column !== 'id') throw new Error('Unexpected query')
-          return requests.readRole(value)
-        },
+  from: (table: string) => {
+    if (table === 'use_cases' || table === 'departments') return new QueryBuilder(table)
+    return {
+      select: (_columns: string) => ({
+        eq: (column: string, value: string) => ({
+          maybeSingle: () => {
+            if (table !== 'profiles' || column !== 'id') throw new Error('Unexpected query')
+            return requests.readRole(value)
+          },
+        }),
       }),
-    }),
-  }),
+    }
+  },
 }
 
 export function getSupabase() {
