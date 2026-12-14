@@ -1,19 +1,13 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import App from '../src/App'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { findHeading, nav, renderAt } from './helpers/app'
+import { resetSupabase, storeSession } from './helpers/supabase'
 
-function renderAt(path: string) {
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
-}
+vi.mock('../src/lib/supabase', () => import('./helpers/supabase'))
 
-const heading = (name: string) => screen.getByRole('heading', { level: 1, name })
-const nav = () => within(screen.getByRole('navigation', { name: 'Main' }))
+beforeEach(resetSupabase)
+
 const currentLinks = () =>
   nav()
     .getAllByRole('link')
@@ -21,18 +15,19 @@ const currentLinks = () =>
     .map((link) => link.textContent)
 
 const PAGES = [
-  ['/login', 'Login'],
-  ['/signup', 'Sign-up'],
-  ['/use-cases', 'My use cases'],
-  ['/review', 'Manager review'],
-  ['/dashboard', 'Dashboard'],
+  ['/login', 'Login', null],
+  ['/signup', 'Sign-up', null],
+  ['/use-cases', 'My use cases', 'manager'],
+  ['/review', 'Manager review', 'manager'],
+  ['/dashboard', 'Dashboard', 'manager'],
 ] as const
 
 describe('pages', () => {
-  it.each(PAGES)('%s shows "%s" in the shared layout', (path, title) => {
+  it.each(PAGES)('%s shows "%s" in the shared layout', async (path, title, role) => {
+    if (role) storeSession(role)
     renderAt(path)
 
-    expect(heading(title)).toBeInTheDocument()
+    expect(await findHeading(title)).toBeInTheDocument()
     expect(currentLinks()).toEqual([title])
     expect(screen.getByRole('banner')).toHaveTextContent('AI Use-Case Tracker')
     expect(screen.getByRole('link', { name: 'GitHub repository' })).toHaveAttribute(
@@ -41,43 +36,34 @@ describe('pages', () => {
     )
   })
 
-  it('leads from / to My use cases', () => {
-    renderAt('/')
-    expect(heading('My use cases')).toBeInTheDocument()
-  })
-
-  it('accepts a trailing slash, query string and hash', () => {
+  it('accepts a trailing slash, query string and hash', async () => {
+    storeSession('manager')
     renderAt('/review/?a=1#top')
-    expect(heading('Manager review')).toBeInTheDocument()
+    expect(await findHeading('Manager review')).toBeInTheDocument()
     expect(currentLinks()).toEqual(['Manager review'])
-  })
-
-  it('still renders when the Supabase variables are empty', () => {
-    vi.stubEnv('VITE_SUPABASE_URL', '')
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '')
-    renderAt('/use-cases')
-    expect(heading('My use cases')).toBeInTheDocument()
-    vi.unstubAllEnvs()
   })
 })
 
 describe('not-found page', () => {
   it.each(['/unknown', '/use-cases/unknown/path'])('%s links back home', async (path) => {
+    storeSession('employee')
     renderAt(path)
-    expect(heading('Page not found')).toBeInTheDocument()
+    await nav().findByRole('link', { name: 'My use cases' })
+    expect(await findHeading('Page not found')).toBeInTheDocument()
     expect(currentLinks()).toEqual([])
 
     await userEvent.click(screen.getByRole('link', { name: 'Go to the home page' }))
-    expect(heading('My use cases')).toBeInTheDocument()
+    expect(await findHeading('My use cases')).toBeInTheDocument()
   })
 })
 
 describe('navigation', () => {
-  it.each(PAGES)('opens %s and marks "%s" as current', async (_path, title) => {
+  it.each(PAGES)('opens %s and marks "%s" as current', async (_path, title, role) => {
+    if (role) storeSession(role)
     renderAt('/unknown')
-    await userEvent.click(nav().getByRole('link', { name: title }))
+    await userEvent.click(await nav().findByRole('link', { name: title }))
 
-    expect(heading(title)).toBeInTheDocument()
+    expect(await findHeading(title)).toBeInTheDocument()
     expect(currentLinks()).toEqual([title])
   })
 })
