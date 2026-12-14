@@ -13,12 +13,14 @@ let manager: string
 let ownCase: string
 let colleagueCase: string
 let managerCase: string
+let sales: string
+let marketing: string
 
 const addCase = async (userId: string, title: string) => {
   const [row] = await db.admin(
     `insert into use_cases (user_id, title, problem, ai_tool, department_id, hours_saved_per_week)
-     values ($1, $2, 'Slow', 'Claude', 1, 2) returning id`,
-    [userId, title],
+     values ($1, $2, 'Slow', 'Claude', $3, 2) returning id`,
+    [userId, title, sales],
   )
   return String(row.id)
 }
@@ -32,7 +34,7 @@ const createAs = (query: Query, userId: string, extra: Record<string, unknown> =
     title: 'New',
     problem: 'Slow',
     ai_tool: 'Claude',
-    department_id: 1,
+    department_id: sales,
     hours_saved_per_week: 1.5,
     ...extra,
   }
@@ -68,6 +70,10 @@ beforeAll(async () => {
   db = await createDatabase()
   existingUser = await db.signUp({ full_name: 'Early Bird', role: 'manager' })
   await db.migrate()
+  const departmentId = async (name: string) =>
+    String((await db.admin('select id from departments where name = $1', [name]))[0].id)
+  sales = await departmentId('Sales')
+  marketing = await departmentId('Marketing')
 }, 60_000)
 
 afterAll(() => db?.close())
@@ -85,8 +91,8 @@ beforeEach(async () => {
 
 describe('migrations', () => {
   it('create the five departments', async () => {
-    const rows = await db.admin('select name from departments order by id')
-    expect(rows.map((row) => row.name)).toEqual(['Sales', 'Marketing', 'Finance', 'HR', 'IT'])
+    const rows = await db.admin('select name from departments order by name')
+    expect(rows.map((row) => row.name)).toEqual(['Finance', 'HR', 'IT', 'Marketing', 'Sales'])
   })
 
   it('turn on row level security for every table', async () => {
@@ -126,7 +132,7 @@ describe('use case values', () => {
     ['ai_tool', null],
     ['ai_tool', 'claude'],
     ['department_id', null],
-    ['department_id', 999],
+    ['department_id', '00000000-0000-4000-8000-000000000000'],
     ['hours_saved_per_week', null],
     ['hours_saved_per_week', -1],
     ['hours_saved_per_week', 'NaN'],
@@ -166,10 +172,14 @@ describe('employees', () => {
 
     await query(
       `update use_cases set title = 'Edited', problem = 'P', ai_tool = 'Other',
-       department_id = 2, hours_saved_per_week = 3 where id = $1`,
-      [created.id],
+       department_id = $2, hours_saved_per_week = 3 where id = $1`,
+      [created.id, marketing],
     )
-    expect(await getCase(String(created.id))).toMatchObject({ title: 'Edited', ai_tool: 'Other' })
+    expect(await getCase(String(created.id))).toMatchObject({
+      title: 'Edited',
+      ai_tool: 'Other',
+      department_id: marketing,
+    })
 
     await query('delete from use_cases where id = $1', [created.id])
     expect((await query('select id from use_cases')).map((row) => row.id)).toEqual([ownCase])
@@ -251,7 +261,7 @@ describe('managers', () => {
     `title = 'X'`,
     `problem = 'X'`,
     `ai_tool = 'Other'`,
-    `department_id = 2`,
+    `department_id = (select id from departments where name = 'Marketing')`,
     `hours_saved_per_week = 99`,
     `id = gen_random_uuid()`,
     `user_id = auth.uid()`,
@@ -297,8 +307,8 @@ describe('profiles and departments through the API', () => {
     await expectForbidden(() => query('delete from profiles where id = $1', [id]))
 
     await expectForbidden(() => query(`insert into departments (name) values ('Legal')`))
-    await expectForbidden(() => query(`update departments set name = 'X' where id = 1`))
-    await expectForbidden(() => query('delete from departments where id = 5'))
+    await expectForbidden(() => query(`update departments set name = 'X' where name = 'Sales'`))
+    await expectForbidden(() => query(`delete from departments where name = 'IT'`))
   })
 })
 
@@ -336,9 +346,10 @@ describe('dashboard-level access', () => {
   })
 
   it('cannot delete a department that is in use', async () => {
-    await expect(db.admin('delete from departments where id = 1')).rejects.toThrow(/foreign key/)
-    await db.admin('update profiles set department_id = 2 where id = $1', [employee])
-    await expect(db.admin('delete from departments where id = 2')).rejects.toThrow(/foreign key/)
+    const remove = (id: string) => db.admin('delete from departments where id = $1', [id])
+    await expect(remove(sales)).rejects.toThrow(/foreign key/)
+    await db.admin('update profiles set department_id = $1 where id = $2', [marketing, employee])
+    await expect(remove(marketing)).rejects.toThrow(/foreign key/)
   })
 })
 

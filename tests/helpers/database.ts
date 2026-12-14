@@ -43,7 +43,8 @@ export interface TestDatabase {
   as: (userId: string) => Query
   /** Signs a user up the way Supabase Auth does, and returns their id. */
   signUp: (metadata?: Row | null) => Promise<string>
-  migrate: () => Promise<void>
+  /** Applies the migrations that have not run yet, optionally stopping before one. */
+  migrate: (options?: { before?: string }) => Promise<void>
   close: () => Promise<void>
 }
 
@@ -51,6 +52,7 @@ export interface TestDatabase {
 export async function createDatabase(): Promise<TestDatabase> {
   const db = await PGlite.create()
   await db.exec(SUPABASE)
+  const pending = readdirSync(MIGRATIONS).sort()
 
   const queryAs =
     (role: string, userId = ''): Query =>
@@ -72,9 +74,11 @@ export async function createDatabase(): Promise<TestDatabase> {
       )
       return String(user.id)
     },
-    migrate: async () => {
-      for (const file of readdirSync(MIGRATIONS).sort()) {
-        await db.exec(readFileSync(`${MIGRATIONS}/${file}`, 'utf8'))
+    migrate: async ({ before } = {}) => {
+      if (before && !pending.includes(before)) throw new Error(`No pending migration ${before}`)
+      while (pending.length > 0 && pending[0] !== before) {
+        await db.exec(readFileSync(`${MIGRATIONS}/${pending[0]}`, 'utf8'))
+        pending.shift()
       }
     },
     close: () => db.close(),
