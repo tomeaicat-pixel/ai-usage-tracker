@@ -94,7 +94,7 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 
 ## Behavior to keep in mind
 
-- My use cases shows only the logged-in user's items. Filter by user in the query, because managers can read every row.
+- My use cases shows only the logged-in user's items. Filter by user in every query that loads, saves or deletes these items, because managers can reach every row. The edit page shows the same "Use case not found" message for someone else's, an unknown and an invalid id.
 - Total hours saved and hours by department count only use cases with status `In use`.
 - Department totals use the department on the use case, not the author's profile.
 - Every page that loads data has loading, empty and error states.
