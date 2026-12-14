@@ -39,11 +39,13 @@ public/_redirects       Netlify rule: /* /index.html 200
 src/
   components/           shared UI components
   pages/                one component per route
-  lib/                  Supabase client, data access, shared constants and types
+  lib/                  Supabase client, auth, data access, shared constants and types
 scripts/                development scripts (Vitest launcher)
 supabase/migrations/    SQL for schema, triggers and RLS policies
 tests/                  all tests
   helpers/database.ts   in-memory database with the real migrations applied
+  helpers/supabase.ts   simulated Supabase client for testing the app
+  helpers/app.tsx       renders the app at an address
 ```
 
 ## Roles
@@ -97,6 +99,15 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 - Department totals use the department on the use case, not the author's profile.
 - Every page that loads data has loading, empty and error states.
 - Get the Supabase client with `getSupabase()` from `src/lib/supabase.ts`, and call it only when it is needed, not at module level. It throws an error naming any missing variable, so a call at module level would break every page.
+
+## Login and page access
+
+- `useAuth()` from `src/components/AuthProvider.tsx` gives the current user's id and role. The role comes from `profiles`, never from the sign-up metadata.
+- Every page except the not-found page goes inside an `AccessGate` in `src/App.tsx`: `guest`, `user` or `manager`. Inside `user` and `manager`, the user is always loaded.
+- Never call Supabase inside the `onAuthStateChange` callback, because it can deadlock.
+- Show our own error messages, based on Supabase error codes, not its message texts.
+- Only sign-up checks the password length. Login checks only that the fields are filled in.
+- Two settings are made by hand in the Supabase dashboard: email confirmation is off, and the minimum password length is 8, the same as `MIN_PASSWORD_LENGTH` in `src/lib/auth.ts`.
 
 ## Database changes
 
