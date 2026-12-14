@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { AI_TOOLS, STATUSES } from '../src/lib/useCases'
 import { createDatabase, type Query, type TestDatabase } from './helpers/database'
 
 const FORBIDDEN = /permission denied|row-level security|Only managers|Managers can change only|cannot be changed/
@@ -142,6 +143,14 @@ describe('use case values', () => {
   ])('rejects %s = %j', async (column, value) => {
     // Dashboard-level access, so that only the table's own rules can reject it.
     await expect(createAs(db.admin, employee, { [column]: value })).rejects.toThrow(/violates/)
+  })
+
+  it.each([
+    ...AI_TOOLS.map((value) => ['ai_tool', value]),
+    ...STATUSES.map((value) => ['status', value]),
+  ])('accepts %s = %j, which the app offers', async (column, value) => {
+    const [row] = await createAs(db.admin, employee, { [column]: value })
+    expect(row[column]).toBe(value)
   })
 
   it('accepts zero hours', async () => {
