@@ -59,6 +59,8 @@ Do not rename these tables or columns. Adding columns is allowed.
 - **profiles**: `id` (references `auth.users`), `full_name`, `department_id`, `role`, `created_at`
 - **use_cases**: `id`, `user_id` (references `profiles`), `title`, `problem`, `ai_tool`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
 
+Every `id`, `user_id` and `department_id` is a `uuid`. Use them as strings in the frontend, and sort departments by `name`, because their ids have no meaningful order.
+
 Allowed values, spelled exactly like this:
 
 - `role`: `employee`, `manager`
