@@ -3,9 +3,11 @@ import AccessGate from './components/AccessGate'
 import AuthProvider from './components/AuthProvider'
 import Layout from './components/Layout'
 import DashboardPage from './pages/DashboardPage'
+import EditUseCasePage from './pages/EditUseCasePage'
 import LoginPage from './pages/LoginPage'
 import ManagerReviewPage from './pages/ManagerReviewPage'
 import MyUseCasesPage from './pages/MyUseCasesPage'
+import NewUseCasePage from './pages/NewUseCasePage'
 import NotFoundPage from './pages/NotFoundPage'
 import SignUpPage from './pages/SignUpPage'
 
@@ -22,6 +24,8 @@ export default function App() {
           </Route>
           <Route element={<AccessGate allow="user" />}>
             <Route path="use-cases" element={<MyUseCasesPage />} />
+            <Route path="use-cases/new" element={<NewUseCasePage />} />
+            <Route path="use-cases/:id/edit" element={<EditUseCasePage />} />
           </Route>
           <Route element={<AccessGate allow="manager" />}>
             <Route path="review" element={<ManagerReviewPage />} />

@@ -179,3 +179,263 @@ describe('deleting', () => {
     expect(sent('delete')).toHaveLength(1)
   })
 })
+
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
+const choose = (label: string, option: string) => userEvent.selectOptions(field(label), option)
+const hours = 'Hours saved per week'
+
+/** Waits until the form is open and the departments can be chosen. */
+const openForm = async (path: string) => {
+  renderAt(path)
+  await screen.findByRole('option', { name: 'Sales' })
+}
+
+async function fillForm() {
+  await userEvent.type(field('Title'), ' Weekly report ')
+  await userEvent.type(field('Problem it solves'), 'Slow{Enter}Boring')
+  await choose('AI tool', 'Copilot')
+  await choose('Department', 'IT')
+  await userEvent.type(field(hours), '1.5')
+}
+
+const INPUT = {
+  title: 'Weekly report',
+  problem: 'Slow\nBoring',
+  ai_tool: 'Copilot',
+  department_id: IT,
+  hours_saved_per_week: 1.5,
+}
+
+describe('creating', () => {
+  it('saves the fields with the user id, and no status or comment', async () => {
+    addCase('Older')
+    renderAt('/use-cases')
+    await findHeading('My use cases')
+    await click('Add use case', 'link')
+    await screen.findByRole('option', { name: 'Sales' })
+    await fillForm()
+    await click('Add use case')
+
+    expect(await findItem('Weekly report')).toHaveTextContent('Status: Idea')
+    expect(titles()).toEqual(['Weekly report', 'Older'])
+    expect(await screen.findByText('Use case added.')).toHaveRole('status')
+    expect(sent('insert').map(({ values }) => values)).toEqual([{ ...INPUT, user_id: user }])
+  })
+
+  it('preselects nothing, and sorts the departments by name', async () => {
+    await openForm('/use-cases/new')
+    expect(field('AI tool')).toHaveValue('')
+    expect(field('Department')).toHaveValue('')
+    const optionsOf = (label: string) =>
+      within(field(label))
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+    expect(optionsOf('Department')).toEqual(['Choose a department', 'IT', 'Sales'])
+    expect(optionsOf('AI tool').slice(1)).toEqual(['ChatGPT', 'Claude', 'Copilot', 'Gemini', 'Other'])
+  })
+
+  it('requires every field and focuses the first invalid one', async () => {
+    await openForm('/use-cases/new')
+    await userEvent.type(field('Title'), '   ')
+    await userEvent.type(field('Problem it solves'), ' {Enter} ')
+    await click('Add use case')
+
+    expect(field('Title')).toHaveFocus()
+    expect(field('Title')).toHaveAccessibleDescription('Enter a title.')
+    expect(field('Problem it solves')).toHaveAccessibleDescription(/Describe the problem/)
+    expect(field('AI tool')).toHaveAccessibleDescription('Choose an AI tool.')
+    expect(field('Department')).toHaveAccessibleDescription('Choose a department.')
+    expect(field(hours)).toHaveAccessibleDescription(/as a number/)
+    expect(sent('insert')).toEqual([])
+  })
+
+  it.each([
+    ['-1', /0 or more/],
+    ['abc', /as a number/],
+    ['1e999', /as a number/],
+  ])('rejects %s hours', async (value, message) => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    await userEvent.clear(field(hours))
+    await userEvent.type(field(hours), value)
+    await click('Add use case')
+    expect(field(hours)).toBeInvalid()
+    expect(field(hours)).toHaveAccessibleDescription(message)
+    expect(sent('insert')).toEqual([])
+  })
+
+  it.each([0, 0.25, 500])('accepts %d hours', async (value) => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    await userEvent.clear(field(hours))
+    await userEvent.type(field(hours), String(value))
+    await click('Add use case')
+    await findItem('Weekly report')
+    expect(tables.use_cases[0].hours_saved_per_week).toBe(value)
+  })
+
+  it('keeps the input when saving fails, and can try again', async () => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    requests.data.mockResolvedValueOnce(FAILURE)
+    await click('Add use case')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The use case could not be saved.')
+    expect(alert).not.toHaveTextContent('raw text')
+    expect(field('Title')).toHaveValue(' Weekly report ')
+    expect(field('Problem it solves')).toHaveValue('Slow\nBoring')
+    expect(field('Department')).toHaveValue(IT)
+
+    await click('Add use case')
+    expect(await findItem('Weekly report')).toBeInTheDocument()
+  })
+
+  it('asks for another department when the chosen one was removed', async () => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    tables.departments = [{ id: SALES, name: 'Sales' }]
+    requests.data.mockResolvedValueOnce({ data: null, error: { code: '23503' } })
+    await click('Add use case')
+
+    await waitFor(() =>
+      expect(field('Department')).toHaveAccessibleDescription(/no longer exists/),
+    )
+    await screen.findByRole('option', { name: 'Sales' })
+    expect(screen.queryByRole('option', { name: 'IT' })).not.toBeInTheDocument()
+    expect(field('Department')).toHaveValue('')
+    expect(field('Title')).toHaveValue(' Weekly report ')
+
+    await choose('Department', 'Sales')
+    await click('Add use case')
+    expect(await findItem('Weekly report')).toBeInTheDocument()
+  })
+
+  it('sends one request when submitted again while running', async () => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    requests.data.mockReturnValueOnce(new Promise(() => {}))
+    await click('Add use case')
+    await click('Saving…')
+    await userEvent.type(field('Title'), '{Enter}')
+    expect(sent('insert')).toHaveLength(1)
+  })
+
+  it('stays on the page the user opened while saving', async () => {
+    await openForm('/use-cases/new')
+    await fillForm()
+    let finish = () => {}
+    requests.data.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ data: null, error: null })
+      }),
+    )
+    await click('Add use case')
+    await click('Cancel', 'link')
+    await screen.findByText(/no use cases yet/)
+    finish()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(screen.queryByText('Use case added.')).not.toBeInTheDocument()
+  })
+
+  it('cannot be submitted until the departments have loaded', async () => {
+    requests.data.mockResolvedValueOnce(FAILURE)
+    renderAt('/use-cases/new')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/departments could not be loaded/)
+    await userEvent.type(field('Title'), 'Kept')
+    await click('Add use case')
+    expect(field('Title')).toBeValid()
+    expect(screen.getByRole('button', { name: 'Add use case' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+
+    await click('Try again')
+    expect(await screen.findByRole('option', { name: 'Sales' })).toBeInTheDocument()
+    expect(field('Title')).toHaveValue('Kept')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says when there are no departments', async () => {
+    tables.departments = []
+    renderAt('/use-cases/new')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/There are no departments yet/)
+  })
+})
+
+describe('editing', () => {
+  const REVIEW = { status: 'In use', manager_comment: 'Great' }
+
+  it('starts with the saved values and changes only the form fields', async () => {
+    const id = addCase('Reports', REVIEW)
+    renderAt('/use-cases')
+    await findItem('Reports')
+    await click('Edit Reports', 'link')
+    await screen.findByRole('option', { name: 'Sales' })
+
+    expect(field('Title')).toHaveValue('Reports')
+    expect(field('Problem it solves')).toHaveValue('Slow')
+    expect(field('AI tool')).toHaveValue('Claude')
+    expect(field('Department')).toHaveValue(SALES)
+    expect(field(hours)).toHaveValue(2)
+
+    for (const label of ['Title', 'Problem it solves', hours]) await userEvent.clear(field(label))
+    await fillForm()
+    await click('Save changes')
+
+    expect(await findItem('Weekly report')).toHaveTextContent('Great')
+    expect(await screen.findByText('Use case saved.')).toHaveRole('status')
+    expect(sent('update')).toMatchObject([{ filters: { id, user_id: user } }])
+    expect(sent('update')[0].values).toEqual(INPUT)
+    expect(tables.use_cases).toMatchObject([{ ...INPUT, ...REVIEW }])
+  })
+
+  const expectNotFound = async () => {
+    expect(await findHeading('Use case not found')).toBeInTheDocument()
+    expect(screen.getByText('You have no use case at this address.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    await click('Back to My use cases', 'link')
+    expect(await findHeading('My use cases')).toBeInTheDocument()
+  }
+
+  it.each(['employee', 'manager'] as const)(
+    'shows a %s no form for the use case of someone else',
+    async (role) => {
+      user = storeSession(role)
+      const id = addCase('Secret', { user_id: 'other' })
+      renderAt(`/use-cases/${id}/edit`)
+      await findHeading('Use case not found')
+      expect(sent('select')[0].filters).toEqual({ id, user_id: user })
+      expect(screen.queryByText(/Secret/)).not.toBeInTheDocument()
+      await expectNotFound()
+    },
+  )
+
+  it.each(['00000000-0000-4000-8000-000000000000', '123'])(
+    'shows the same message for the id %s',
+    async (id) => {
+      renderAt(`/use-cases/${id}/edit`)
+      await expectNotFound()
+    },
+  )
+
+  it('shows the same message when the use case was deleted in the meantime', async () => {
+    const id = addCase('Reports')
+    await openForm(`/use-cases/${id}/edit`)
+    tables.use_cases = []
+    await click('Save changes')
+    await expectNotFound()
+    expect(screen.queryByText('Use case saved.')).not.toBeInTheDocument()
+  })
+
+  it('shows an error, not the not found message, when loading fails', async () => {
+    const id = addCase('Reports')
+    requests.data.mockResolvedValueOnce(FAILURE)
+    renderAt(`/use-cases/${id}/edit`)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The use case could not be loaded.')
+    expect(await findHeading('Edit use case')).toBeInTheDocument()
+
+    await click('Try again')
+    expect(await screen.findByLabelText('Title')).toHaveValue('Reports')
+  })
+})
