@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { describeAuthError, SETUP_MESSAGE, type AuthFailure } from '../lib/auth'
-import { PRIMARY_BUTTON, TEXT_LINK } from '../lib/styles'
+import { ALERT, PRIMARY_BUTTON, TEXT_LINK } from '../lib/styles'
 import { useAuth } from './AuthProvider'
 import FormField from './FormField'
 
@@ -76,7 +76,7 @@ export default function AuthForm<Name extends string>({
   return (
     <form noValidate onSubmit={handleSubmit} className="mt-6 max-w-sm space-y-4">
       {alert && (
-        <p role="alert" className="rounded border border-red-700 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className={ALERT}>
           {alert.message}
           {alert.suggestLogin && (
             <>

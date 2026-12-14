@@ -19,6 +19,13 @@ export function useAuth(): AuthState {
   return auth
 }
 
+/** The current user's id, for pages that AccessGate shows only when logged in. */
+export function useUserId(): string {
+  const auth = useAuth()
+  if (auth.status !== 'ready') throw new Error('useUserId must be used behind AccessGate')
+  return auth.userId
+}
+
 export default function AuthProvider({ children }: { children: ReactNode }) {
   // undefined until Supabase has checked for a stored session.
   const [userId, setUserId] = useState<string | null>()

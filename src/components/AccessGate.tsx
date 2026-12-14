@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router'
 import { PRIMARY_BUTTON } from '../lib/styles'
 import { useAuth } from './AuthProvider'
+import Loading from './Loading'
 
 /**
  * Shows the nested routes only to the right visitors and redirects the others:
@@ -10,11 +11,7 @@ export default function AccessGate({ allow }: { allow: 'guest' | 'user' | 'manag
   const auth = useAuth()
 
   if (auth.status === 'loading') {
-    return (
-      <p role="status" className="text-slate-600">
-        Loading…
-      </p>
-    )
+    return <Loading />
   }
 
   if (auth.status === 'error') {

@@ -196,6 +196,8 @@ describe('page access', () => {
     ['/login', LOGIN, OWN, OWN],
     ['/signup', 'Sign-up', OWN, OWN],
     ['/use-cases', LOGIN, OWN, OWN],
+    ['/use-cases/new', LOGIN, 'Add use case', 'Add use case'],
+    ['/use-cases/unknown/edit', LOGIN, 'Use case not found', 'Use case not found'],
     ['/review', LOGIN, OWN, 'Manager review'],
     ['/review/?a=1#top', LOGIN, OWN, 'Manager review'],
     ['/dashboard', LOGIN, OWN, 'Dashboard'],
