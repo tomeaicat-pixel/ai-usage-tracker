@@ -1,17 +1,29 @@
-import { Link, Outlet, useMatch } from 'react-router'
+import { Link, Outlet, useMatch, useNavigate } from 'react-router'
+import { logOut } from '../lib/auth'
+import { FOCUS_RING } from '../lib/styles'
+import { useAuth, type AuthState } from './AuthProvider'
 
 const REPOSITORY_URL = 'https://github.com/tomeaicat-pixel/ai-usage-tracker'
 
-const NAV_ITEMS = [
-  { to: '/use-cases', label: 'My use cases' },
-  { to: '/review', label: 'Manager review' },
-  { to: '/dashboard', label: 'Dashboard' },
+const GUEST_ITEMS = [
   { to: '/login', label: 'Login' },
   { to: '/signup', label: 'Sign-up' },
 ]
+const EMPLOYEE_ITEMS = [{ to: '/use-cases', label: 'My use cases' }]
+const MANAGER_ITEMS = [
+  ...EMPLOYEE_ITEMS,
+  { to: '/review', label: 'Manager review' },
+  { to: '/dashboard', label: 'Dashboard' },
+]
 
-const FOCUS_RING =
-  'rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700'
+function navItems(auth: AuthState) {
+  if (auth.status === 'signedOut') return GUEST_ITEMS
+  if (auth.status === 'ready') return auth.role === 'manager' ? MANAGER_ITEMS : EMPLOYEE_ITEMS
+  return []
+}
+
+const NAV_ITEM = `${FOCUS_RING} inline-block px-3 py-2 text-sm font-medium`
+const NAV_ITEM_IDLE = 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
 
 // NavLink would also mark unknown child paths such as /use-cases/unknown as
 // current, and its "end" option misses trailing slashes. useMatch handles both.
@@ -22,11 +34,7 @@ function NavItem({ to, label }: { to: string; label: string }) {
     <Link
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
-      className={`${FOCUS_RING} inline-block px-3 py-2 text-sm font-medium ${
-        isCurrent
-          ? 'bg-slate-900 text-white'
-          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-      }`}
+      className={`${NAV_ITEM} ${isCurrent ? 'bg-slate-900 text-white' : NAV_ITEM_IDLE}`}
     >
       {label}
     </Link>
@@ -34,6 +42,16 @@ function NavItem({ to, label }: { to: string; label: string }) {
 }
 
 export default function Layout() {
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const isLoggedIn = auth.status === 'ready' || auth.status === 'error'
+
+  const handleLogOut = async () => {
+    await logOut()
+    // Protected pages redirect by themselves, but the not-found page does not.
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -43,11 +61,22 @@ export default function Layout() {
           </Link>
           <nav aria-label="Main">
             <ul className="-mx-3 flex flex-wrap gap-1 sm:mx-0">
-              {NAV_ITEMS.map((item) => (
+              {navItems(auth).map((item) => (
                 <li key={item.to}>
                   <NavItem {...item} />
                 </li>
               ))}
+              {isLoggedIn && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={handleLogOut}
+                    className={`${NAV_ITEM} ${NAV_ITEM_IDLE} cursor-pointer`}
+                  >
+                    Log out
+                  </button>
+                </li>
+              )}
             </ul>
           </nav>
         </div>
