@@ -1,14 +1,22 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import AuthForm from '../components/AuthForm'
 import { logIn } from '../lib/auth'
 import { DEMO_MANAGER } from '../lib/demo'
-import { TEXT_LINK } from '../lib/styles'
+import { SECONDARY_BUTTON, TEXT_LINK } from '../lib/styles'
+
+const DEMO_VALUES = { email: DEMO_MANAGER.email, password: DEMO_MANAGER.password }
 
 export default function LoginPage() {
+  // Each fill-in starts a new form, which also clears earlier errors.
+  const [fillCount, setFillCount] = useState(0)
+
   return (
     <>
       <h1 className="text-2xl font-semibold">Login</h1>
       <AuthForm
+        key={fillCount}
+        initialValues={fillCount > 0 ? DEMO_VALUES : undefined}
         form="login"
         fields={[
           { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
@@ -51,6 +59,13 @@ export default function LoginPage() {
           <dt className="text-slate-600">Password</dt>
           <dd className="font-mono break-all select-all">{DEMO_MANAGER.password}</dd>
         </dl>
+        <button
+          type="button"
+          onClick={() => setFillCount((count) => count + 1)}
+          className={`${SECONDARY_BUTTON} mt-3`}
+        >
+          Fill in demo manager login
+        </button>
       </aside>
     </>
   )

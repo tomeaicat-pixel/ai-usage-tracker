@@ -164,6 +164,28 @@ describe('login', () => {
     })
   })
 
+  it('fills in the demo manager with one click, replacing input and errors', async () => {
+    addAccount(DEMO_MANAGER.email, DEMO_MANAGER.password, 'manager')
+    await fillLogin('typed@example.com', '')
+    await submit('Log in')
+    expect(field('Password')).toBeInvalid()
+
+    await submit('Fill in demo manager login')
+    expect(field('Email')).toHaveValue(DEMO_MANAGER.email)
+    expect(field('Password')).toHaveValue(DEMO_MANAGER.password)
+    expect(field('Password')).toHaveAttribute('type', 'password')
+    expect(field('Password')).toBeValid()
+    expect(requests.logIn).not.toHaveBeenCalled()
+
+    await submit('Log in')
+    expect(await findHeading('My use cases')).toBeInTheDocument()
+    expect(navItems()).toContain('Dashboard')
+    expect(requests.logIn).toHaveBeenCalledWith({
+      email: DEMO_MANAGER.email,
+      password: DEMO_MANAGER.password,
+    })
+  })
+
   it('sends a short password, because only sign-up checks the length', async () => {
     addAccount('emma@example.com', 'abc')
     await fillLogin('emma@example.com', 'abc')
@@ -200,6 +222,39 @@ describe('login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /^Check the email address and password\.$/,
     )
+  })
+})
+
+describe('show and hide password', () => {
+  it.each([
+    ['/login', 'Login'],
+    ['/signup', 'Sign-up'],
+  ])('on %s, hides the password by default and toggles it without submitting', async (path, heading) => {
+    renderAt(path)
+    await findHeading(heading)
+    const toggles = screen.getAllByRole('button', { name: /password$/ })
+    expect(toggles).toHaveLength(1)
+    expect(field('Password')).toHaveAttribute('type', 'password')
+
+    await userEvent.type(field('Password'), 'secret123')
+    await submit('Show password')
+    expect(field('Password')).toHaveAttribute('type', 'text')
+    expect(field('Password')).toHaveValue('secret123')
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await submit('Hide password')
+    expect(field('Password')).toHaveAttribute('type', 'password')
+    expect(field('Password')).toHaveValue('secret123')
+    expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(requests.logIn).not.toHaveBeenCalled()
+    expect(requests.signUp).not.toHaveBeenCalled()
+    expect(screen.queryByText(/^Enter /)).not.toBeInTheDocument()
   })
 })
 
