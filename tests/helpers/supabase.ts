@@ -96,11 +96,19 @@ interface DataRequest {
   filters: Row
   /** The columns asked for, the last ones when select() was called twice. */
   columns?: string
+  /** The rows asked for with range(), both ends included. */
+  range?: { from: number; to: number }
 }
 interface DataResponse {
   data: Row[] | null
   error: unknown
 }
+
+/**
+ * The most rows one response returns, like the server's row limit. Lower it to
+ * simulate a project whose limit is below the app's page size.
+ */
+export const limits = { maxRows: 1000 }
 
 const dataDefault = async ({
   table,
@@ -157,6 +165,10 @@ class QueryBuilder implements PromiseLike<DataResponse> {
   delete() {
     return this.change('delete')
   }
+  range(from: number, to: number) {
+    this.request.range = { from, to }
+    return this
+  }
   eq(column: string, value: unknown) {
     this.request.filters[column] = value
     return this
@@ -183,10 +195,18 @@ class QueryBuilder implements PromiseLike<DataResponse> {
   }
   private async send(): Promise<DataResponse> {
     const { data, error } = await requests.data(this.request)
-    if (!data || !this.sortBy) return { data, error }
-    const { column, ascending } = this.sortBy
-    const sorted = data.toSorted((a, b) => String(a[column]).localeCompare(String(b[column])))
-    return { data: ascending ? sorted : sorted.reverse(), error }
+    if (!data) return { data, error }
+    let rows = data
+    if (this.sortBy) {
+      const { column, ascending } = this.sortBy
+      const sorted = rows.toSorted((a, b) => String(a[column]).localeCompare(String(b[column])))
+      rows = ascending ? sorted : sorted.reverse()
+    }
+    // Like PostgREST: the asked range, then cut to the server's row limit.
+    const { range } = this.request
+    if (range) rows = rows.slice(range.from, range.to + 1)
+    if (this.request.action === 'select') rows = rows.slice(0, limits.maxRows)
+    return { data: rows, error }
   }
 }
 
@@ -213,6 +233,7 @@ export function resetSupabase() {
   setupError = null
   tables.use_cases = []
   tables.departments = []
+  limits.maxRows = 1000
   requests.data.mockReset().mockImplementation(dataDefault)
   requests.signUp.mockReset().mockImplementation(signUpDefault)
   requests.logIn.mockReset().mockImplementation(logInDefault)
