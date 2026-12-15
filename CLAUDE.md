@@ -98,6 +98,7 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 - My use cases shows only the logged-in user's items. Filter by user in every query that loads, saves or deletes these items, because managers can reach every row. The edit page shows the same "Use case not found" message for someone else's, an unknown and an invalid id.
 - Manager review loads every use case without a user filter and saves only `status` and `manager_comment`. The 500-character comment limit (`MAX_COMMENT_LENGTH`) is enforced only in the form, not in the database.
 - Total hours saved and hours by department count only use cases with status `In use`.
+- The dashboard loads all use cases with only the columns it needs, page by page until a page comes back empty (the project's row limit may be below the page size), and computes every number in the app. There is no database view or function for it.
 - Department totals use the department on the use case, not the author's profile.
 - Every page that loads data has loading, empty and error states.
 - To add a number to the manager dashboard, follow the `new-dashboard-card` skill: one card per number, with a label line that says what it counts.

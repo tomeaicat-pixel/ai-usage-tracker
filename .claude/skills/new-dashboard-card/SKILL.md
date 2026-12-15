@@ -26,7 +26,7 @@ If any of these is unclear, ask the user. Numbers must stay consistent: for exam
 
 ## 3. Show it in a card
 
-- Use the shared `DashboardCard` from `src/components/DashboardCard.tsx`: a title, a label line that says exactly what is counted (for example "Use cases with status In use, by the use case's department"), then the value or a table.
+- Use the shared `DashboardCard` from `src/components/DashboardCard.tsx`: a title, a label line that says exactly what is counted (for example "Use cases with status In use, by the use case's department"), then the value or a table. Inside it, use `CardValue` for a single number, `CardTable` for a table (first column text, the others numbers) and `CardNote` for a short note.
 - The label line is required. A reader must know from the page alone what the number includes.
 - Tables use real `<table>` markup with column headers. No charts, and no new dependency.
 - Format hours with the shared hours formatter in `src/lib/dashboard.ts`: up to two decimals, no trailing zeros (1.25, 3, 0.3). Counts are whole numbers.
