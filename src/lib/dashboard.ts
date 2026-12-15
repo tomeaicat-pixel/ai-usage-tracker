@@ -53,3 +53,20 @@ const HOURS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 export function formatHours(hours: number): string {
   return HOURS.format(hours)
 }
+
+/** The status of use cases whose hours count. Typed, so a typo fails the build. */
+const IN_USE: Status = 'In use'
+
+const isInUse = (useCase: DashboardUseCase) => useCase.status === IN_USE
+
+/** Hours saved per week of all use cases with status In use. */
+export function totalInUseHours(useCases: DashboardUseCase[]): number {
+  return useCases
+    .filter(isInUse)
+    .reduce((sum, { hours_saved_per_week }) => sum + hours_saved_per_week, 0)
+}
+
+/** Whether any use case has status In use. */
+export function hasInUse(useCases: DashboardUseCase[]): boolean {
+  return useCases.some(isInUse)
+}

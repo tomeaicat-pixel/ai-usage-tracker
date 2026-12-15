@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatHours, loadDashboardData, PAGE_SIZE } from '../src/lib/dashboard'
@@ -38,6 +38,9 @@ const addCase = (values: Row = {}) => {
   })
 }
 
+/** Waits for the card with this title. */
+const findCard = (title: string) => screen.findByRole('region', { name: title })
+
 const useCaseRequests = () =>
   requests.data.mock.calls.map(([request]) => request).filter((item) => item.table === 'use_cases')
 
@@ -57,7 +60,8 @@ describe('loading', () => {
     expect(screen.getByText('Loading…')).toBeInTheDocument()
 
     finish()
-    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+    expect(await findCard('Hours saved per week')).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText(/no use cases yet/)).not.toBeInTheDocument()
   })
@@ -78,8 +82,8 @@ describe('loading', () => {
     expect(screen.queryByText(/no use cases yet/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
+    expect(await findCard('Hours saved per week')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('asks only for the columns the numbers need, for every user', async () => {
@@ -148,5 +152,50 @@ describe('formatHours', () => {
     [0, '0'],
   ])('shows %s as %s', (hours, text) => {
     expect(formatHours(hours)).toBe(text)
+  })
+})
+
+describe('hours saved per week', () => {
+  const TITLE = 'Hours saved per week'
+
+  it('adds up only the hours of use cases In use', async () => {
+    addCase({ status: 'In use', hours_saved_per_week: 1.5 })
+    addCase({ status: 'In use', hours_saved_per_week: 2, department_id: IT, ai_tool: 'Gemini' })
+    addCase({ status: 'Idea', hours_saved_per_week: 10 })
+    addCase({ status: 'Testing', hours_saved_per_week: 20 })
+    addCase({ status: 'Rejected', hours_saved_per_week: 40 })
+    renderAt('/dashboard')
+
+    const card = await findCard(TITLE)
+    expect(card).toHaveAccessibleDescription(
+      'Sum of hours saved per week of all use cases with status In use.',
+    )
+    expect(card).toHaveTextContent('3.5')
+    expect(card).not.toHaveTextContent('No use cases are in use yet.')
+  })
+
+  it('adds decimal hours without floating point noise', async () => {
+    addCase({ status: 'In use', hours_saved_per_week: 0.1 })
+    addCase({ status: 'In use', hours_saved_per_week: 0.2 })
+    renderAt('/dashboard')
+    expect(await findCard(TITLE)).toHaveTextContent(/^Hours saved per week.*In use\.0\.3$/)
+  })
+
+  it('shows 0 with a note when no use case is In use', async () => {
+    addCase({ status: 'Testing', hours_saved_per_week: 5 })
+    renderAt('/dashboard')
+    const card = await findCard(TITLE)
+    expect(card).toHaveTextContent('0No use cases are in use yet.')
+  })
+
+  it('shows the latest numbers when the page is opened again', async () => {
+    addCase({ status: 'Testing', hours_saved_per_week: 4 })
+    renderAt('/dashboard')
+    expect(await findCard(TITLE)).toHaveTextContent('In use.0')
+    cleanup()
+
+    tables.use_cases[0].status = 'In use'
+    renderAt('/dashboard')
+    expect(await findCard(TITLE)).toHaveTextContent('In use.4')
   })
 })
