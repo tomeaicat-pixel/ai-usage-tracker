@@ -1,5 +1,11 @@
 import { getSupabase } from './supabase'
-import { loadDepartments, type AiTool, type Department, type Status } from './useCases'
+import {
+  loadDepartments,
+  STATUSES,
+  type AiTool,
+  type Department,
+  type Status,
+} from './useCases'
 
 /**
  * Rows asked for per request: Supabase's default row limit. The project's
@@ -69,4 +75,14 @@ export function totalInUseHours(useCases: DashboardUseCase[]): number {
 /** Whether any use case has status In use. */
 export function hasInUse(useCases: DashboardUseCase[]): boolean {
   return useCases.some(isInUse)
+}
+
+/** The number of use cases for every status, in the shared order, zeros included. */
+export function countByStatus(
+  useCases: DashboardUseCase[],
+): { status: Status; count: number }[] {
+  return STATUSES.map((status) => ({
+    status,
+    count: useCases.filter((useCase) => useCase.status === status).length,
+  }))
 }

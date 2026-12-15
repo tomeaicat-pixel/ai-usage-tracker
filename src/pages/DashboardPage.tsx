@@ -1,9 +1,10 @@
 import { useUserId } from '../components/AuthProvider'
-import DashboardCard, { CardNote, CardValue } from '../components/DashboardCard'
+import DashboardCard, { CardNote, CardTable, CardValue } from '../components/DashboardCard'
 import LoadError from '../components/LoadError'
 import Loading from '../components/Loading'
 import { useLoad } from '../components/useLoad'
 import {
+  countByStatus,
   formatHours,
   hasInUse,
   loadDashboardData,
@@ -23,6 +24,15 @@ function Cards({ useCases }: DashboardData) {
       >
         <CardValue>{formatHours(totalInUseHours(useCases))}</CardValue>
         {!hasInUse(useCases) && <CardNote>No use cases are in use yet.</CardNote>}
+      </DashboardCard>
+      <DashboardCard
+        title="Use cases by status"
+        label="Number of use cases of all employees, by status."
+      >
+        <CardTable
+          headers={['Status', 'Use cases']}
+          rows={countByStatus(useCases).map(({ status, count }) => [status, String(count)])}
+        />
       </DashboardCard>
     </div>
   )

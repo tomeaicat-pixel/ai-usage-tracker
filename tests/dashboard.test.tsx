@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatHours, loadDashboardData, PAGE_SIZE } from '../src/lib/dashboard'
@@ -40,6 +40,13 @@ const addCase = (values: Row = {}) => {
 
 /** Waits for the card with this title. */
 const findCard = (title: string) => screen.findByRole('region', { name: title })
+
+/** The rows of the table in a card, each as its cells' text. */
+const rowsOf = (card: HTMLElement) =>
+  within(card)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [...row.children].map((cell) => cell.textContent))
 
 const useCaseRequests = () =>
   requests.data.mock.calls.map(([request]) => request).filter((item) => item.table === 'use_cases')
@@ -197,5 +204,29 @@ describe('hours saved per week', () => {
     tables.use_cases[0].status = 'In use'
     renderAt('/dashboard')
     expect(await findCard(TITLE)).toHaveTextContent('In use.4')
+  })
+})
+
+describe('use cases by status', () => {
+  it('counts use cases of every status, in the shared order, zeros included', async () => {
+    addCase({ status: 'In use' })
+    addCase({ status: 'Idea', department_id: IT })
+    addCase({ status: 'Idea', ai_tool: 'Copilot' })
+    addCase({ status: 'Rejected' })
+    renderAt('/dashboard')
+
+    const card = await findCard('Use cases by status')
+    expect(card).toHaveAccessibleDescription('Number of use cases of all employees, by status.')
+    expect(within(card).getByRole('table', { name: 'Use cases by status' })).toBeInTheDocument()
+    expect(within(card).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Status',
+      'Use cases',
+    ])
+    expect(rowsOf(card)).toEqual([
+      ['Idea', '2'],
+      ['Testing', '0'],
+      ['In use', '1'],
+      ['Rejected', '1'],
+    ])
   })
 })
