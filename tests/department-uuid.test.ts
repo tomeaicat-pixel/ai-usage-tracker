@@ -70,7 +70,8 @@ beforeAll(async () => {
   }
 
   before = await readState()
-  await db.migrate()
+  // Only this migration, so that later ones do not count as changes.
+  await db.migrate({ before: '20261215100000_use_case_screenshots.sql' })
   after = await readState()
 }, 60_000)
 

@@ -43,6 +43,37 @@ const SUPABASE = `
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
   $$;
 
+  -- The parts of Supabase Storage that the migrations use. Like Supabase, row
+  -- level security is on and the API roles have full access to the files, so
+  -- only the policies decide.
+  create schema storage;
+  create table storage.buckets (
+    id text primary key,
+    name text not null unique,
+    public boolean default false,
+    file_size_limit bigint,
+    allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text,
+    owner uuid,
+    created_at timestamptz default now(),
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language plpgsql immutable as $$
+  declare
+    parts text[];
+  begin
+    parts := string_to_array(name, '/');
+    return parts[1:array_length(parts, 1) - 1];
+  end
+  $$;
+  grant usage on schema storage to anon, authenticated;
+  grant all on storage.buckets, storage.objects to anon, authenticated;
+
   grant usage on schema auth to anon, authenticated, supabase_auth_admin;
   grant all on auth.users to supabase_auth_admin;
   grant usage on schema public to anon, authenticated;
