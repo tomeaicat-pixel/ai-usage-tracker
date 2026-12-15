@@ -115,3 +115,87 @@ export function isMissingDepartment(error: unknown): boolean {
     error.code === FOREIGN_KEY_VIOLATION
   )
 }
+
+/**
+ * The longest manager comment. Only the review form enforces it, because only
+ * managers can write comments. The database accepts any length.
+ */
+export const MAX_COMMENT_LENGTH = 500
+
+/** A use case as managers review it. */
+export interface ReviewItem {
+  id: string
+  author_name: string | null
+  title: string
+  problem: string
+  ai_tool: AiTool
+  department_id: string
+  hours_saved_per_week: number
+  status: Status
+  manager_comment: string | null
+}
+
+/** What a manager saves on a use case. */
+export interface Review {
+  status: Status
+  manager_comment: string | null
+}
+
+interface ReviewRow extends Omit<ReviewItem, 'author_name'> {
+  author: { full_name: string | null } | null
+}
+
+/**
+ * Every use case, newest first, with the departments for the filter and names.
+ * Not filtered by user on purpose: managers review everyone's use cases, and
+ * the database returns only their own to anyone else.
+ */
+export async function loadReviewData(): Promise<{
+  useCases: ReviewItem[]
+  departments: Department[]
+}> {
+  const [useCases, departments] = await Promise.all([
+    getSupabase()
+      .from('use_cases')
+      .select(
+        'id, title, problem, ai_tool, department_id, hours_saved_per_week, status, manager_comment, author:profiles(full_name)',
+      )
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) throw error
+        // Without generated database types, supabase-js types every embed as a
+        // list. A use case has one author, so the database returns one object.
+        return (data as unknown as ReviewRow[]).map(({ author, ...useCase }) => ({
+          ...useCase,
+          author_name: author?.full_name ?? null,
+        }))
+      }),
+    loadDepartments(),
+  ])
+  return { useCases, departments }
+}
+
+/**
+ * Sends only status and comment. Returns false when no row changed: the use
+ * case is gone, or the user is no longer a manager.
+ */
+export async function saveReview(id: string, review: Review): Promise<boolean> {
+  const { data, error } = await getSupabase()
+    .from('use_cases')
+    .update(review)
+    .eq('id', id)
+    // Without the changed row, a missing use case would look like a success.
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  return data !== null
+}
+
+/** The comment to save, without spaces around it, and null when it is empty. */
+export function checkComment(text: string): { value: string | null } | { error: string } {
+  const value = text.trim()
+  if (value.length > MAX_COMMENT_LENGTH) {
+    return { error: `Shorten the comment to ${MAX_COMMENT_LENGTH} characters or fewer.` }
+  }
+  return { value: value || null }
+}

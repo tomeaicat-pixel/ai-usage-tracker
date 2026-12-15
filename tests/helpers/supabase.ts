@@ -17,6 +17,8 @@ type Listener = (event: string, session: Session) => void
 const accounts = new Map<string, Account>()
 /** Roles in the profiles table, by user id. Delete one to lose the profile. */
 export const roles = new Map<string, string>()
+/** Full names in the profiles table, by user id. */
+export const names = new Map<string, string>()
 const listeners = new Set<Listener>()
 let storedUser: string | null = null
 let setupError: Error | null = null
@@ -92,6 +94,8 @@ interface DataRequest {
   action: 'select' | 'insert' | 'update' | 'delete'
   values?: Row
   filters: Row
+  /** The columns asked for, the last ones when select() was called twice. */
+  columns?: string
 }
 interface DataResponse {
   data: Row[] | null
@@ -103,6 +107,7 @@ const dataDefault = async ({
   action,
   values,
   filters,
+  columns,
 }: DataRequest): Promise<DataResponse> => {
   const matches = (row: Row) =>
     Object.entries(filters).every(([column, value]) => row[column] === value)
@@ -120,7 +125,13 @@ const dataDefault = async ({
   const found = tables[table].filter(matches)
   if (action === 'update') for (const row of found) Object.assign(row, values)
   if (action === 'delete') tables[table] = tables[table].filter((row) => !matches(row))
-  return { data: found.map((row) => ({ ...row })), error: null }
+  // Like the real client, embeds the author for "author:profiles(full_name)".
+  const withAuthor = action === 'select' && columns?.includes('author:profiles(full_name)')
+  const copy = (row: Row) =>
+    withAuthor
+      ? { ...row, author: { full_name: names.get(String(row.user_id)) ?? null } }
+      : { ...row }
+  return { data: found.map(copy), error: null }
 }
 
 /** Collects a request the way the real client does, and sends it when awaited. */
@@ -133,7 +144,8 @@ class QueryBuilder implements PromiseLike<DataResponse> {
   }
 
   // Also used after update(), where it only asks for the changed rows.
-  select(_columns: string) {
+  select(columns: string) {
+    this.request.columns = columns
     return this
   }
   insert(values: Row) {
@@ -195,6 +207,7 @@ export const requests = {
 export function resetSupabase() {
   accounts.clear()
   roles.clear()
+  names.clear()
   listeners.clear()
   storedUser = null
   setupError = null
