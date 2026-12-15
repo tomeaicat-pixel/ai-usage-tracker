@@ -35,6 +35,7 @@ Node 24 is set in `.nvmrc`, which Netlify also uses. `npm test` starts Vitest th
 _specs/                 feature specs, created with /spec from template.md
 .claude/commands/       custom commands (/spec)
 .claude/skills/         custom skills, one folder each with a SKILL.md
+  new-dashboard-card/   how to add one number to the manager dashboard
 public/_redirects       Netlify rule: /* /index.html 200
 src/
   components/           shared UI components
@@ -99,6 +100,7 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 - Total hours saved and hours by department count only use cases with status `In use`.
 - Department totals use the department on the use case, not the author's profile.
 - Every page that loads data has loading, empty and error states.
+- To add a number to the manager dashboard, follow the `new-dashboard-card` skill: one card per number, with a label line that says what it counts.
 - Get the Supabase client with `getSupabase()` from `src/lib/supabase.ts`, and call it only when it is needed, not at module level. It throws an error naming any missing variable, so a call at module level would break every page.
 
 ## Login and page access
