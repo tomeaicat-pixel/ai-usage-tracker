@@ -37,7 +37,7 @@ export default function LoginPage() {
         })}
         onSubmit={({ email, password }) => logIn(email, password)}
       />
-      <p className="mt-6 text-slate-600">
+      <p className="mt-6 text-zinc-400">
         No account yet?{' '}
         <Link to="/signup" className={TEXT_LINK}>
           Create an account
@@ -45,18 +45,18 @@ export default function LoginPage() {
       </p>
       <aside
         aria-labelledby="demo-manager-heading"
-        className="mt-8 max-w-md rounded border border-slate-300 bg-white px-4 py-3"
+        className="mt-8 max-w-md rounded-2xl border border-lime-300/30 bg-zinc-900 px-5 py-4"
       >
         <h2 id="demo-manager-heading" className="font-semibold">
           Demo manager account
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-zinc-400">
           Log in with this account to test the manager role.
         </p>
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          <dt className="text-slate-600">Email</dt>
+          <dt className="text-zinc-400">Email</dt>
           <dd className="font-mono break-all select-all">{DEMO_MANAGER.email}</dd>
-          <dt className="text-slate-600">Password</dt>
+          <dt className="text-zinc-400">Password</dt>
           <dd className="font-mono break-all select-all">{DEMO_MANAGER.password}</dd>
         </dl>
         <button

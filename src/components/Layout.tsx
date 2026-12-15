@@ -22,8 +22,8 @@ function navItems(auth: AuthState) {
   return []
 }
 
-const NAV_ITEM = `${FOCUS_RING} inline-block px-3 py-2 text-sm font-medium`
-const NAV_ITEM_IDLE = 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+const NAV_ITEM = `${FOCUS_RING} inline-block rounded-full px-4 py-2 text-sm font-medium`
+const NAV_ITEM_IDLE = 'text-zinc-300 hover:bg-white/10 hover:text-white'
 
 // NavLink would also mark unknown child paths such as /use-cases/unknown as
 // current, and its "end" option misses trailing slashes. useMatch handles both.
@@ -34,7 +34,7 @@ function NavItem({ to, label }: { to: string; label: string }) {
     <Link
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
-      className={`${NAV_ITEM} ${isCurrent ? 'bg-slate-900 text-white' : NAV_ITEM_IDLE}`}
+      className={`${NAV_ITEM} ${isCurrent ? 'bg-lime-300 text-zinc-950' : NAV_ITEM_IDLE}`}
     >
       {label}
     </Link>
@@ -53,10 +53,14 @@ export default function Layout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100">
+      <header className="border-b border-white/10 bg-zinc-950">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
-          <Link to="/" className={`${FOCUS_RING} text-lg font-semibold`}>
+          <Link
+            to="/"
+            className={`${FOCUS_RING} flex items-center gap-2 text-lg font-semibold tracking-tight`}
+          >
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-lime-300" />
             AI Use-Case Tracker
           </Link>
           <nav aria-label="Main">
@@ -86,11 +90,11 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-white/10 bg-zinc-950">
         <div className="mx-auto max-w-5xl px-4 py-4 text-sm">
           <a
             href={REPOSITORY_URL}
-            className={`${FOCUS_RING} text-slate-700 underline hover:text-slate-900`}
+            className={`${FOCUS_RING} text-zinc-400 underline underline-offset-2 hover:text-lime-300`}
           >
             GitHub repository
           </a>

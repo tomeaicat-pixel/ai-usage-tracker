@@ -50,7 +50,7 @@ export default function MyUseCasesPage() {
       </div>
 
       {/* Always present, because screen readers announce only changes inside it. */}
-      <p role="status" className="mt-4 text-green-800">
+      <p role="status" className="mt-4 text-lime-300">
         {notice}
       </p>
 
@@ -60,7 +60,7 @@ export default function MyUseCasesPage() {
           <LoadError message="Your use cases could not be loaded." onRetry={useCases.reload} />
         )}
         {useCases.status === 'ready' && items.length === 0 && (
-          <p className="text-slate-600">
+          <p className="text-zinc-400">
             You have no use cases yet. Add the first one to show how AI saves you time at work.
           </p>
         )}

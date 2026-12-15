@@ -1,1 +1,18 @@
 @import "tailwindcss";
+
+@layer base {
+  /* Dark native controls: select menus, number spinners, scrollbars. */
+  :root {
+    color-scheme: dark;
+  }
+
+  h1 {
+    letter-spacing: -0.02em;
+  }
+
+  /* Keeps browser autofill readable on the dark inputs. */
+  input:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-zinc-100);
+    box-shadow: 0 0 0 1000px var(--color-zinc-950) inset;
+  }
+}

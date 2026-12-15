@@ -18,7 +18,7 @@ export default function AccessGate({ allow }: { allow: 'guest' | 'user' | 'manag
     return (
       <div role="alert">
         <h1 className="text-2xl font-semibold">Your account could not be loaded</h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-2 text-zinc-400">
           Check your connection and try again. If this keeps happening, log out or contact the
           administrator.
         </p>
