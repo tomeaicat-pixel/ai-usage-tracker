@@ -266,6 +266,25 @@ describe('managers', () => {
     expect(await getCase(ownCase)).toMatchObject({ status: 'In use', manager_comment: 'Great' })
   })
 
+  it('clear a comment on the use cases of others, and the author reads the review', async () => {
+    const review = { status: 'Rejected', manager_comment: 'Too costly' }
+    await db.as(manager)(
+      `update use_cases set status = $2, manager_comment = $3 where id = $1`,
+      [ownCase, review.status, review.manager_comment],
+    )
+    expect(
+      await db.as(employee)('select status, manager_comment from use_cases where id = $1', [
+        ownCase,
+      ]),
+    ).toEqual([review])
+
+    await db.as(manager)(
+      `update use_cases set status = 'Idea', manager_comment = null where id = $1`,
+      [ownCase],
+    )
+    expect(await getCase(ownCase)).toMatchObject({ status: 'Idea', manager_comment: null })
+  })
+
   it.each([
     `title = 'X'`,
     `problem = 'X'`,
