@@ -43,6 +43,8 @@ src/
   lib/                  Supabase client, auth, data access, shared constants and types
 scripts/                development scripts (Vitest launcher)
 supabase/migrations/    SQL for schema, triggers and RLS policies
+supabase/demo/          sample data and its removal, run by hand (not migrations)
+README.md               setup, sample data, demo manager and end-to-end checklist
 tests/                  all tests
   helpers/database.ts   in-memory database with the real migrations applied
   helpers/supabase.ts   simulated Supabase client for testing the app
@@ -117,6 +119,8 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 
 - Make every schema, trigger or policy change in a new file in `supabase/migrations/`. Do not edit a migration that has already been applied.
 - The user runs migrations in the Supabase SQL editor. Say clearly when one needs to be run.
+- Sample data in `supabase/demo/` is not a migration. It uses fixed ids, so it can run any number of times, and it touches only its own rows. It sets every text column of `auth.users` that Supabase Auth reads to `''`, never null. If the schema changes, update it, and its expected dashboard numbers in `README.md` and `tests/sample-data.test.ts`.
+- The demo manager credentials in `src/lib/demo.ts` are shown on the login page and public on purpose. The account is set up by hand, as described in `README.md`.
 
 ## Workflow
 
