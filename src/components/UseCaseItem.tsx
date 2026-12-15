@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ALERT, PRIMARY_BUTTON, SECONDARY_BUTTON, PANEL, statusBadge } from '../lib/styles'
 import type { UseCaseListItem } from '../lib/useCases'
+import ScreenshotPreview from './ScreenshotPreview'
 
 interface UseCaseItemProps {
   useCase: UseCaseListItem
@@ -10,7 +11,8 @@ interface UseCaseItemProps {
 }
 
 export default function UseCaseItem({ useCase, onDelete }: UseCaseItemProps) {
-  const { id, title, ai_tool, hours_saved_per_week, status, manager_comment } = useCase
+  const { id, title, ai_tool, hours_saved_per_week, status, manager_comment, screenshot_path } =
+    useCase
   const questionId = useId()
   const [isConfirming, setIsConfirming] = useState(false)
   const [wasCancelled, setWasCancelled] = useState(false)
@@ -67,6 +69,12 @@ export default function UseCaseItem({ useCase, onDelete }: UseCaseItemProps) {
           </div>
         )}
       </dl>
+
+      {screenshot_path && (
+        <div className="mt-3">
+          <ScreenshotPreview path={screenshot_path} title={title} />
+        </div>
+      )}
 
       {isConfirming ? (
         <div role="group" aria-labelledby={questionId} className="mt-4 space-y-3">

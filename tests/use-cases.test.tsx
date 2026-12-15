@@ -219,7 +219,7 @@ describe('creating', () => {
     expect(await findItem('Weekly report')).toHaveTextContent('Status: Idea')
     expect(titles()).toEqual(['Weekly report', 'Older'])
     expect(await screen.findByText('Use case added.')).toHaveRole('status')
-    expect(sent('insert').map(({ values }) => values)).toEqual([{ ...INPUT, user_id: user }])
+    expect(sent('insert').map(({ values }) => values)).toEqual([{ ...INPUT, screenshot_path: null, user_id: user }])
   })
 
   it('preselects nothing, and sorts the departments by name', async () => {

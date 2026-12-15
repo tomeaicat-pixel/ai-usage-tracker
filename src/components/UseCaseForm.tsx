@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { checkScreenshot, SCREENSHOT_TYPES } from '../lib/screenshots'
 import { ALERT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../lib/styles'
-import { AI_TOOLS, isMissingDepartment, loadDepartments, type UseCaseInput } from '../lib/useCases'
+import {
+  AI_TOOLS,
+  isMissingDepartment,
+  loadDepartments,
+  type ScreenshotChange,
+  type UseCaseInput,
+} from '../lib/useCases'
 import { Field } from './FormField'
 import LoadError from './LoadError'
+import ScreenshotPreview from './ScreenshotPreview'
 import { useLoad } from './useLoad'
 
 /** What the user typed or chose, in the order of the fields. */
@@ -52,17 +60,20 @@ function check(values: Values): { input: UseCaseInput } | { errors: Errors } {
 interface UseCaseFormProps {
   /** The saved values when editing. */
   initial?: UseCaseInput
+  /** The path of the saved screenshot when editing. */
+  initialScreenshot?: string | null
   submitLabel: string
   /** Shown on the list after saving. */
   successNotice: string
   /** Returns false when the use case no longer exists. */
-  onSave: (input: UseCaseInput) => Promise<boolean>
+  onSave: (input: UseCaseInput, screenshot: ScreenshotChange) => Promise<boolean>
   onMissing?: () => void
 }
 
 /** The shared form for creating and editing a use case. */
 export default function UseCaseForm({
   initial,
+  initialScreenshot,
   submitLabel,
   successNotice,
   onSave,
@@ -76,6 +87,9 @@ export default function UseCaseForm({
       : EMPTY,
   )
   const [errors, setErrors] = useState<Errors>({})
+  const [screenshot, setScreenshot] = useState<File | null>(null)
+  const [screenshotError, setScreenshotError] = useState<string>()
+  const [isRemovingScreenshot, setIsRemovingScreenshot] = useState(false)
   const [hasFailed, setHasFailed] = useState(false)
   const [isPending, setIsPending] = useState(false)
   // State updates too late to stop a second submit in the same moment.
@@ -108,19 +122,28 @@ export default function UseCaseForm({
     if (isRunning.current || !canSubmit) return
 
     const result = check(values)
+    const fileError = screenshot ? (checkScreenshot(screenshot) ?? undefined) : undefined
     setHasFailed(false)
-    if ('errors' in result) {
-      setErrors(result.errors)
-      const firstInvalid = Object.keys(EMPTY).find((name) => name in result.errors)
-      if (firstInvalid) focusField(firstInvalid)
+    setScreenshotError(fileError)
+    if ('errors' in result || fileError) {
+      const fieldErrors = 'errors' in result ? result.errors : {}
+      setErrors(fieldErrors)
+      const firstInvalid = Object.keys(EMPTY).find((name) => name in fieldErrors)
+      focusField(firstInvalid ?? 'screenshot')
       return
     }
     setErrors({})
 
+    const change: ScreenshotChange = screenshot
+      ? { action: 'replace', file: screenshot }
+      : isRemovingScreenshot
+        ? { action: 'remove' }
+        : { action: 'keep' }
+
     isRunning.current = true
     setIsPending(true)
     try {
-      const wasFound = await onSave(result.input)
+      const wasFound = await onSave(result.input, change)
       // The user may have left the page while it was saving.
       if (!isOpen.current) return
       if (wasFound) {
@@ -208,6 +231,44 @@ export default function UseCaseForm({
             inputMode="decimal"
             {...field('hours_saved_per_week')}
             {...control}
+          />
+        )}
+      </Field>
+      {initialScreenshot && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Current screenshot</p>
+          {isRemovingScreenshot ? (
+            <p className="text-sm text-zinc-400">The screenshot will be removed when you save.</p>
+          ) : (
+            <ScreenshotPreview path={initialScreenshot} title={initial?.title ?? ''} />
+          )}
+          <button
+            type="button"
+            onClick={() => setIsRemovingScreenshot((removing) => !removing)}
+            className={`${SECONDARY_BUTTON} block`}
+          >
+            {isRemovingScreenshot ? 'Keep screenshot' : 'Remove screenshot'}
+          </button>
+        </div>
+      )}
+      <Field
+        label="Screenshot (optional)"
+        error={screenshotError}
+        hint={`PNG, JPG, WebP or GIF, up to 5 MB.${initialScreenshot ? ' A new image replaces the current one.' : ''}`}
+      >
+        {({ className, ...control }) => (
+          <input
+            type="file"
+            name="screenshot"
+            accept={SCREENSHOT_TYPES.join(',')}
+            onChange={({ target }) => {
+              const file = target.files?.[0] ?? null
+              setScreenshot(file)
+              setScreenshotError(file ? (checkScreenshot(file) ?? undefined) : undefined)
+            }}
+            {...control}
+            aria-required={undefined}
+            className={`${className} text-sm file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1 file:text-zinc-100`}
           />
         )}
       </Field>

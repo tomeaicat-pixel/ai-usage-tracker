@@ -1,3 +1,4 @@
+import { removeScreenshot, uploadScreenshot } from './screenshots'
 import { getSupabase } from './supabase'
 
 /** Must match the check constraint on use_cases.ai_tool. */
@@ -26,7 +27,19 @@ export interface UseCaseListItem {
   hours_saved_per_week: number
   status: Status
   manager_comment: string | null
+  screenshot_path: string | null
 }
+
+/** A use case on its edit page. */
+export interface EditableUseCase extends UseCaseInput {
+  screenshot_path: string | null
+}
+
+/** What happens to the screenshot when a use case is saved. */
+export type ScreenshotChange =
+  | { action: 'keep' }
+  | { action: 'remove' }
+  | { action: 'replace'; file: File }
 
 export interface Department {
   id: string
@@ -42,7 +55,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export async function loadOwnUseCases(userId: string): Promise<UseCaseListItem[]> {
   const { data, error } = await getSupabase()
     .from('use_cases')
-    .select('id, title, ai_tool, hours_saved_per_week, status, manager_comment')
+    .select('id, title, ai_tool, hours_saved_per_week, status, manager_comment, screenshot_path')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
   if (error) throw error
@@ -50,13 +63,16 @@ export async function loadOwnUseCases(userId: string): Promise<UseCaseListItem[]
 }
 
 /** Returns null when the user has no use case with this id. */
-export async function loadOwnUseCase(userId: string, id: string): Promise<UseCaseInput | null> {
+export async function loadOwnUseCase(
+  userId: string,
+  id: string,
+): Promise<EditableUseCase | null> {
   // The database answers an invalid id with an error, not with "no rows".
   if (!UUID.test(id)) return null
 
   const { data, error } = await getSupabase()
     .from('use_cases')
-    .select('title, problem, ai_tool, department_id, hours_saved_per_week')
+    .select('title, problem, ai_tool, department_id, hours_saved_per_week, screenshot_path')
     .eq('id', id)
     .eq('user_id', userId)
     .maybeSingle()
@@ -64,39 +80,71 @@ export async function loadOwnUseCase(userId: string, id: string): Promise<UseCas
   return data
 }
 
-export async function createUseCase(userId: string, input: UseCaseInput): Promise<void> {
-  const { error } = await getSupabase()
-    .from('use_cases')
-    .insert({ ...input, user_id: userId })
-  if (error) throw error
+/** Uploads the screenshot first, and deletes it again when the use case is not saved. */
+export async function createUseCase(
+  userId: string,
+  input: UseCaseInput,
+  screenshot?: File,
+): Promise<void> {
+  const screenshot_path = screenshot ? await uploadScreenshot(userId, screenshot) : null
+  try {
+    const { error } = await getSupabase()
+      .from('use_cases')
+      .insert({ ...input, screenshot_path, user_id: userId })
+    if (error) throw error
+  } catch (error) {
+    await removeScreenshot(screenshot_path)
+    throw error
+  }
 }
 
-/** Returns false when the user no longer has a use case with this id. */
+/**
+ * Returns false when the user no longer has a use case with this id. Deletes
+ * the screenshot that is no longer attached afterwards: the old one when it
+ * was replaced or removed, the new one when saving did not work.
+ */
 export async function updateUseCase(
   userId: string,
   id: string,
   input: UseCaseInput,
+  screenshot: ScreenshotChange = { action: 'keep' },
+  oldPath: string | null = null,
 ): Promise<boolean> {
-  const { data, error } = await getSupabase()
-    .from('use_cases')
-    .update(input)
-    .eq('id', id)
-    .eq('user_id', userId)
-    // Without the changed row, a missing use case would look like a success.
-    .select('id')
-    .maybeSingle()
-  if (error) throw error
-  return data !== null
+  const newPath =
+    screenshot.action === 'replace' ? await uploadScreenshot(userId, screenshot.file) : null
+  const values =
+    screenshot.action === 'keep' ? input : { ...input, screenshot_path: newPath }
+  let wasFound = false
+  try {
+    const { data, error } = await getSupabase()
+      .from('use_cases')
+      .update(values)
+      .eq('id', id)
+      .eq('user_id', userId)
+      // Without the changed row, a missing use case would look like a success.
+      .select('id')
+      .maybeSingle()
+    if (error) throw error
+    wasFound = data !== null
+  } finally {
+    if (!wasFound) await removeScreenshot(newPath)
+  }
+  if (!wasFound) return false
+  if (screenshot.action !== 'keep') await removeScreenshot(oldPath)
+  return true
 }
 
-/** Also succeeds when the use case is already gone. */
+/** Also deletes its screenshot. Also succeeds when the use case is already gone. */
 export async function deleteUseCase(userId: string, id: string): Promise<void> {
-  const { error } = await getSupabase()
+  const { data, error } = await getSupabase()
     .from('use_cases')
     .delete()
     .eq('id', id)
     .eq('user_id', userId)
+    .select('screenshot_path')
+    .maybeSingle()
   if (error) throw error
+  await removeScreenshot(data?.screenshot_path)
 }
 
 export async function loadDepartments(): Promise<Department[]> {
@@ -133,6 +181,7 @@ export interface ReviewItem {
   hours_saved_per_week: number
   status: Status
   manager_comment: string | null
+  screenshot_path: string | null
 }
 
 /** What a manager saves on a use case. */
@@ -158,7 +207,7 @@ export async function loadReviewData(): Promise<{
     getSupabase()
       .from('use_cases')
       .select(
-        'id, title, problem, ai_tool, department_id, hours_saved_per_week, status, manager_comment, author:profiles(full_name)',
+        'id, title, problem, ai_tool, department_id, hours_saved_per_week, status, manager_comment, screenshot_path, author:profiles(full_name)',
       )
       .order('created_at', { ascending: false })
       .then(({ data, error }) => {

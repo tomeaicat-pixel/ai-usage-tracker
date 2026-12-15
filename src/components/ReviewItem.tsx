@@ -7,6 +7,7 @@ import {
   type ReviewItem as Item,
   type Status,
 } from '../lib/useCases'
+import ScreenshotPreview from './ScreenshotPreview'
 
 /** What the manager has chosen and typed, but not saved yet. */
 export interface Draft {
@@ -116,6 +117,12 @@ export default function ReviewItem({
           </div>
         )}
       </dl>
+
+      {item.screenshot_path && (
+        <div className="mt-3">
+          <ScreenshotPreview path={item.screenshot_path} title={title} />
+        </div>
+      )}
 
       <form
         noValidate
