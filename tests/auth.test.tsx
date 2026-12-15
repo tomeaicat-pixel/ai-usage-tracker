@@ -1,7 +1,8 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEMO_MANAGER } from '../src/lib/demo'
 import { findHeading, nav, navItems, renderAt } from './helpers/app'
 import {
   addAccount,
@@ -144,6 +145,23 @@ describe('login', () => {
     await userEvent.click(nav().getByRole('button', { name: 'Log out' }))
     expect(await findHeading('Login')).toBeInTheDocument()
     expect(requests.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+
+  it('shows the demo manager account, which logs in like any other', async () => {
+    renderAt('/login')
+    const note = within(await screen.findByRole('complementary', { name: 'Demo manager account' }))
+    expect(note.getByText(DEMO_MANAGER.email)).toBeInTheDocument()
+    expect(note.getByText(DEMO_MANAGER.password)).toBeInTheDocument()
+    cleanup()
+
+    addAccount(DEMO_MANAGER.email, DEMO_MANAGER.password)
+    await fillLogin(DEMO_MANAGER.email, DEMO_MANAGER.password)
+    await submit('Log in')
+    expect(await findHeading('My use cases')).toBeInTheDocument()
+    expect(requests.logIn).toHaveBeenCalledWith({
+      email: DEMO_MANAGER.email,
+      password: DEMO_MANAGER.password,
+    })
   })
 
   it('sends a short password, because only sign-up checks the length', async () => {
