@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { describeAuthError, SETUP_MESSAGE, type AuthFailure } from '../lib/auth'
 import { ALERT, PRIMARY_BUTTON, TEXT_LINK } from '../lib/styles'
 import { useAuth } from './AuthProvider'
-import FormField from './FormField'
+import FormField, { PasswordField } from './FormField'
 
 interface Field<Name extends string> {
   name: Name
@@ -22,6 +22,8 @@ interface AuthFormProps<Name extends string> {
   validate: (values: Record<Name, string>) => Partial<Record<Name, string>>
   /** Resolves with null on success. AccessGate then leaves the page. */
   onSubmit: (values: Record<Name, string>) => Promise<AuthFailure | null>
+  /** Values the fields start with. Give the form a new key to apply new ones. */
+  initialValues?: Partial<Record<Name, string>>
 }
 
 /** The shared behaviour of the login and sign-up forms. */
@@ -32,6 +34,7 @@ export default function AuthForm<Name extends string>({
   pendingLabel,
   validate,
   onSubmit,
+  initialValues,
 }: AuthFormProps<Name>) {
   const auth = useAuth()
   const setupFailed = auth.status === 'signedOut' && auth.setupFailed
@@ -88,9 +91,18 @@ export default function AuthForm<Name extends string>({
           )}
         </p>
       )}
-      {fields.map((field) => (
-        <FormField key={field.name} {...field} error={errors[field.name]} />
-      ))}
+      {fields.map(({ type, ...field }) => {
+        const props = {
+          ...field,
+          defaultValue: initialValues?.[field.name],
+          error: errors[field.name],
+        }
+        return type === 'password' ? (
+          <PasswordField key={field.name} {...props} />
+        ) : (
+          <FormField key={field.name} type={type} {...props} />
+        )
+      })}
       {/* aria-disabled instead of disabled, which would drop keyboard focus. */}
       <button type="submit" aria-disabled={isPending || setupFailed} className={PRIMARY_BUTTON}>
         {isPending ? pendingLabel : submitLabel}
