@@ -72,7 +72,7 @@ export function CardTable({ headers, rows }: { headers: string[]; rows: [string,
       <tbody>
         {rows.map(([name, ...values]) => (
           <tr key={name} className="border-b border-white/5 last:border-0">
-            <th scope="row" className="py-2 pr-4 text-left font-normal wrap-anywhere">
+            <th scope="row" className="min-w-20 py-2 pr-4 text-left font-normal wrap-anywhere">
               {name}
             </th>
             {values.map((value, index) => (

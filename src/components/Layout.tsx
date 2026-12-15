@@ -22,7 +22,7 @@ function navItems(auth: AuthState) {
   return []
 }
 
-const NAV_ITEM = `${FOCUS_RING} inline-block rounded-full px-4 py-2 text-sm font-medium`
+const NAV_ITEM = `${FOCUS_RING} inline-block rounded-full px-3 py-2 text-sm font-medium sm:px-4`
 const NAV_ITEM_IDLE = 'text-zinc-300 hover:bg-white/10 hover:text-white'
 
 // NavLink would also mark unknown child paths such as /use-cases/unknown as

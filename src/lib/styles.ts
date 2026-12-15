@@ -18,10 +18,7 @@ export const INPUT =
 export const ALERT = 'rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-red-300'
 
 /** A bento panel: use case items, review items, dashboard cards. */
-export const PANEL = 'rounded-2xl border border-white/10 bg-zinc-900 p-5'
-
-/** Secondary text, such as labels and hints. */
-export const MUTED = 'text-zinc-400'
+export const PANEL = 'rounded-2xl border border-white/10 bg-zinc-900 p-4 sm:p-5'
 
 /** One colour per status, like the coloured tiles of the reference design. */
 const STATUS_COLOURS: Record<Status, string> = {
