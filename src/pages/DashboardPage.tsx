@@ -9,6 +9,7 @@ import {
   hasInUse,
   hoursByDepartment,
   loadDashboardData,
+  rankTools,
   totalInUseHours,
   type DashboardData,
 } from '../lib/dashboard'
@@ -51,6 +52,15 @@ function Cards({ useCases, departments }: DashboardData) {
             ])}
           />
         )}
+      </DashboardCard>
+      <DashboardCard
+        title="Most used AI tools"
+        label="Number of use cases per AI tool, counting every status, most used first."
+      >
+        <CardTable
+          headers={['AI tool', 'Use cases']}
+          rows={rankTools(useCases).map(({ tool, count }) => [tool, String(count)])}
+        />
       </DashboardCard>
     </div>
   )

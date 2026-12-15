@@ -1,5 +1,6 @@
 import { getSupabase } from './supabase'
 import {
+  AI_TOOLS,
   loadDepartments,
   STATUSES,
   type AiTool,
@@ -106,4 +107,16 @@ export function hoursByDepartment(
   return rows.sort(
     (a, b) => roundHours(b.hours) - roundHours(a.hours) || a.name.localeCompare(b.name),
   )
+}
+
+/**
+ * The number of use cases of every status for every AI tool, zeros included.
+ * Sorted by count, highest first. The sort is stable, so ties keep the order
+ * of AI_TOOLS.
+ */
+export function rankTools(useCases: DashboardUseCase[]): { tool: AiTool; count: number }[] {
+  return AI_TOOLS.map((tool) => ({
+    tool,
+    count: useCases.filter((useCase) => useCase.ai_tool === tool).length,
+  })).sort((a, b) => b.count - a.count)
 }

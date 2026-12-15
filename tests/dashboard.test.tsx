@@ -281,3 +281,25 @@ describe('hours saved by department', () => {
     expect(within(card).queryByRole('table')).not.toBeInTheDocument()
   })
 })
+
+describe('most used AI tools', () => {
+  it('counts use cases of every status, every tool listed, ties in the shared order', async () => {
+    addCase({ ai_tool: 'Gemini', status: 'Idea' })
+    addCase({ ai_tool: 'Gemini', status: 'Rejected', department_id: IT })
+    addCase({ ai_tool: 'Other', status: 'Testing' })
+    addCase({ ai_tool: 'Copilot', status: 'In use' })
+    renderAt('/dashboard')
+
+    const card = await findCard('Most used AI tools')
+    expect(card).toHaveAccessibleDescription(
+      'Number of use cases per AI tool, counting every status, most used first.',
+    )
+    expect(rowsOf(card)).toEqual([
+      ['Gemini', '2'],
+      ['Copilot', '1'],
+      ['Other', '1'],
+      ['ChatGPT', '0'],
+      ['Claude', '0'],
+    ])
+  })
+})
