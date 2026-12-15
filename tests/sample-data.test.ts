@@ -14,6 +14,8 @@ const SAMPLE_DATA = 'supabase/demo/sample-data.sql'
 const REMOVE_SAMPLE_DATA = 'supabase/demo/remove-sample-data.sql'
 const SAMPLE_USER = '00000000-0000-4000-8000-000000000001'
 const SAMPLE_CASE = '00000000-0000-4000-9000-000000000001'
+// "Reviewing scripts before they run": Idea, without a manager comment.
+const UNCOMMENTED_SAMPLE_CASE = '00000000-0000-4000-9000-000000000012'
 
 // The numbers README.md promises for the sample data alone.
 const EXPECTED_DASHBOARD = {
@@ -127,11 +129,23 @@ describe('sample data script', () => {
        where id = $1`,
       [SAMPLE_CASE],
     )
+    // A sample use case without a comment, reviewed during an end-to-end check.
+    await db.admin(
+      `update use_cases set status = 'In use', manager_comment = 'E2E test: approved.'
+       where id = $1`,
+      [UNCOMMENTED_SAMPLE_CASE],
+    )
     await db.admin(`update profiles set role = 'manager', department_id = null where id = $1`, [
       SAMPLE_USER,
     ])
     await db.runFile(SAMPLE_DATA)
     const second = await snapshot()
+
+    expect(
+      await db.admin('select status, manager_comment from use_cases where id = $1', [
+        UNCOMMENTED_SAMPLE_CASE,
+      ]),
+    ).toEqual([{ status: 'Idea', manager_comment: null }])
 
     expect(second.users.map((user) => user.id)).toEqual(first.users.map((user) => user.id))
     expect(second.profiles).toEqual(first.profiles)

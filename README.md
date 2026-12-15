@@ -44,9 +44,9 @@ The sample employees cannot log in. They have no password and exist only as auth
 
 Run `supabase/demo/remove-sample-data.sql` in the SQL editor the same way. It deletes only the 4 sample accounts, with their profiles and use cases.
 
-**Expected dashboard numbers**
+**Dashboard numbers on a database with only the sample data**
 
-With only the sample data in the database, the dashboard shows:
+These numbers hold only right after running the sample script, when the database has no other use cases:
 
 | Card | Numbers |
 |---|---|
@@ -55,7 +55,7 @@ With only the sample data in the database, the dashboard shows:
 | Hours by department (In use) | Sales 5.5 (2), IT 5 (1), Finance 4.75 (2), Marketing 4 (1), HR 0 (0) |
 | Most used AI tools | Claude 4, ChatGPT 3, Copilot 3, Gemini 2, Other 1 |
 
-Use cases created by real users, including the demo manager, add to these numbers.
+Any other use case, such as those a grader creates, or a review that changes a sample use case's status, changes these numbers, and that is correct. The real rule is that the dashboard matches the data: its numbers match the use cases listed in Manager review (step 9 of the end-to-end check).
 
 ## Demo manager
 
@@ -86,22 +86,39 @@ The demo manager has no use cases of their own, so My use cases shows its empty 
 
 ## End-to-end check
 
-Run this check on the Netlify deploy preview of a pull request, and record the result (date, and pass or fail per step) in the pull request description. Repeat a short version on the live site after merging: steps 7, 8, 9 and 10. The preview and the live site share the same Supabase project, so clean up afterwards.
+These 11 steps follow the homework's evaluation checklist one to one, in its order. Run them in a private browser window on the production site, https://ai-usage-tracker-gdp6.netlify.app/. Before merging a pull request, you can run them on its Netlify deploy preview and record the result (date, and pass or fail per step) in the pull request description.
 
-Before you start, load the sample data and set up the demo manager as described above.
+Before you start, load the sample data and set up the demo manager as described above. The preview and the production site share the same Supabase project, so clean up afterwards.
 
-1. **Sign-up:** sign up a new test account. You land logged in on My use cases, without Manager review or Dashboard.
-2. **Logout and login:** log out, which opens the login page. Logging in with a wrong password shows "The email or password is incorrect." Logging in with the right one works.
-3. **Create:** add a use case. It appears in My use cases.
-4. **Edit:** change its title and hours. The list shows the changes.
-5. **Delete:** delete it. It disappears from the list.
-6. **Employee data isolation:** the test account sees none of the sample use cases. Opening `/use-cases/<id of a sample use case>/edit` shows "Use case not found". Opening `/review` and `/dashboard` does not show those pages.
-7. **Manager review:** log out and log in with the demo manager credentials shown on the login page. Manager review lists all sample use cases. Change one status and comment and save.
-8. **Dashboard totals:** before step 7's change, the dashboard matches the expected numbers above. After the change, opening the dashboard again shows the numbers updated accordingly.
-9. **Page refresh:** refresh the browser on `/use-cases`, an edit page, `/review`, `/dashboard` and `/login`. Each page stays, with no Netlify 404.
-10. **Footer link:** the GitHub repository link in the footer opens the project's repository.
+1. **The URL opens over https and the login page loads without errors.** Open `http://ai-usage-tracker-gdp6.netlify.app/`: it redirects to https. The login page shows the login form and the demo manager account note, with no error message.
+2. **A new user can sign up, log in and log out.**
+   - Sign up a new test account: you land on My use cases, and the menu has no Manager review or Dashboard.
+   - Log out, which opens the login page.
+   - Logging in with a wrong password shows "The email or password is incorrect." Logging in with the right one works.
+3. **As an employee, a new use case can be created and appears in My use cases with status Idea.** Create two use cases. Both appear in My use cases with "Status: Idea". The first is used in step 4; keep the second for steps 6 to 8.
+4. **The employee can edit and delete their own use case.** Change the first use case's title and hours: the list shows the changes. Delete it: it disappears from the list.
+5. **The employee does not see use cases created by other users.**
+   - My use cases lists none of the sample use cases.
+   - Opening `/use-cases/00000000-0000-4000-9000-000000000001/edit`, a sample use case, shows "Use case not found".
+   - Opening `/review` and `/dashboard` does not show those pages.
+6. **The demo manager can log in and sees all use cases, including the grader's.** Log out and log in with the demo manager credentials shown on the login page. Manager review lists all sample use cases and the test employee's kept use case.
+7. **The manager can filter by status and department, change a status and add a comment.**
+   - "Filter by status" `In use` lists only use cases In use (6 on sample-only data).
+   - "Filter by department" `Sales` lists only Sales use cases (4 on sample-only data).
+   - Both together list only use cases that match both.
+   - "Clear filters" lists all again, and the count follows each change.
+   - Then give the test employee's kept use case a new status and a comment, and click "Save review".
+8. **Back in the employee account, the new status and comment are visible.** Log out and log back in as the test employee. In My use cases, the kept use case shows the status and the manager comment from step 7.
+9. **The dashboard shows numbers that match the data.** Log in as the demo manager again and open Dashboard.
+   - "Hours saved per week" equals the sum of the hours of the use cases In use in Manager review.
+   - Each count under "Use cases by status" equals the number of use cases that status filter lists.
+   - Before and after: note the total. In Manager review, set "Reviewing scripts before they run" (IT, Copilot, 2 hours, Idea) to `In use` and save. Open Dashboard again: the total and IT's hours are exactly 2 higher (19.25 → 21.25 on sample-only data), Idea has one fewer and In use one more.
+   
+   On a database with only the sample data, the numbers before step 7 are those in the table above. During grading, they include the grader's own use cases.
+10. **Refreshing any page does not return a 404.** Refresh the browser on `/`, `/login`, `/signup`, `/use-cases`, an edit page, `/review`, `/dashboard` and an unknown address such as `/no-such-page`. Each page loads again, with no Netlify 404 (an unknown address shows the app's own not-found page).
+11. **The footer links to the GitHub repository.** The "GitHub repository" link in the footer opens https://github.com/tomeaicat-pixel/ai-usage-tracker.
 
 **Clean up afterwards**
 
-1. In Authentication → Users, delete the test account from step 1. Its use cases go with it.
-2. Run `supabase/demo/sample-data.sql` again to undo the review change from step 7.
+1. In Authentication → Users, delete the test account from step 2. Its use cases go with it.
+2. Run `supabase/demo/sample-data.sql` again. It puts "Reviewing scripts before they run" back to Idea without a comment, and undoes any other change to a sample use case.
