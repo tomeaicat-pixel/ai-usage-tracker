@@ -46,7 +46,7 @@ export default function SignUpPage() {
         })}
         onSubmit={({ fullName, email, password }) => signUp(fullName, email, password)}
       />
-      <p className="mt-6 text-slate-600">
+      <p className="mt-6 text-zinc-400">
         Already have an account?{' '}
         <Link to="/login" className={TEXT_LINK}>
           Log in

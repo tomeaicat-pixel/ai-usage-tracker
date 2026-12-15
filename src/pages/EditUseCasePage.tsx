@@ -20,7 +20,7 @@ export default function EditUseCasePage() {
     return (
       <div role="alert">
         <h1 className="text-2xl font-semibold">Use case not found</h1>
-        <p className="mt-2 text-slate-600">You have no use case at this address.</p>
+        <p className="mt-2 text-zinc-400">You have no use case at this address.</p>
         <Link to="/use-cases" className={`${TEXT_LINK} mt-4 inline-block`}>
           Back to My use cases
         </Link>

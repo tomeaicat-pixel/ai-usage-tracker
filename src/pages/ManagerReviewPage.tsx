@@ -82,7 +82,7 @@ export default function ManagerReviewPage() {
       <h1 className="text-2xl font-semibold">Manager review</h1>
 
       {useCases.length === 0 ? (
-        <p className="mt-6 text-slate-600">
+        <p className="mt-6 text-zinc-400">
           There are no use cases yet. They appear here as soon as employees add them.
         </p>
       ) : (
@@ -126,13 +126,13 @@ export default function ManagerReviewPage() {
           </div>
 
           {/* Always present, because screen readers announce only changes inside it. */}
-          <p role="status" className="mt-4 text-sm text-slate-600">
+          <p role="status" className="mt-4 text-sm text-zinc-400">
             {items.length === 1 ? '1 use case' : `${items.length} use cases`}
           </p>
 
           {items.length === 0 ? (
             <div className="mt-4 space-y-4">
-              <p className="text-slate-600">No use cases match these filters.</p>
+              <p className="text-zinc-400">No use cases match these filters.</p>
               {clearButton}
             </div>
           ) : (

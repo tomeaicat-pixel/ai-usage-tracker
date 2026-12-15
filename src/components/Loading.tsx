@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <p role="status" className="text-slate-600">
+    <p role="status" className="text-zinc-400">
       Loading…
     </p>
   )

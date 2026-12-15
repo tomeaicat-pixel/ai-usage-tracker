@@ -78,7 +78,7 @@ export default function DashboardPage() {
         ) : data.status === 'error' ? (
           <LoadError message="The dashboard could not be loaded." onRetry={data.reload} />
         ) : data.data.useCases.length === 0 ? (
-          <p className="text-slate-600">
+          <p className="text-zinc-400">
             There are no use cases yet. The numbers appear here as soon as employees add them.
           </p>
         ) : (

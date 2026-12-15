@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ALERT, PRIMARY_BUTTON, SECONDARY_BUTTON } from '../lib/styles'
+import { ALERT, PRIMARY_BUTTON, SECONDARY_BUTTON, PANEL, statusBadge } from '../lib/styles'
 import type { UseCaseListItem } from '../lib/useCases'
 
 interface UseCaseItemProps {
@@ -42,10 +42,10 @@ export default function UseCaseItem({ useCase, onDelete }: UseCaseItemProps) {
   }
 
   return (
-    <li className="rounded border border-slate-200 bg-white p-4">
+    <li className={PANEL}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{title}</h2>
-        <p className="rounded bg-slate-100 px-2 py-1 text-sm font-medium">
+        <p className={statusBadge(status)}>
           <span className="sr-only">Status: </span>
           {status}
         </p>
@@ -53,16 +53,16 @@ export default function UseCaseItem({ useCase, onDelete }: UseCaseItemProps) {
 
       <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">
-          <dt className="text-slate-600">AI tool:</dt>
+          <dt className="text-zinc-400">AI tool:</dt>
           <dd>{ai_tool}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="text-slate-600">Hours saved per week:</dt>
+          <dt className="text-zinc-400">Hours saved per week:</dt>
           <dd className="wrap-anywhere">{hours_saved_per_week}</dd>
         </div>
         {manager_comment?.trim() && (
           <div className="w-full">
-            <dt className="text-slate-600">Manager comment:</dt>
+            <dt className="text-zinc-400">Manager comment:</dt>
             <dd className="whitespace-pre-line wrap-anywhere">{manager_comment}</dd>
           </div>
         )}

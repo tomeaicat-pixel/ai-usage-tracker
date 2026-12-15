@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { ALERT, INPUT, PRIMARY_BUTTON } from '../lib/styles'
+import { ALERT, INPUT, PRIMARY_BUTTON, PANEL, statusBadge } from '../lib/styles'
 import {
   checkComment,
   MAX_COMMENT_LENGTH,
@@ -79,10 +79,10 @@ export default function ReviewItem({
   }
 
   return (
-    <li className="rounded border border-slate-200 bg-white p-4">
+    <li className={PANEL}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{title}</h2>
-        <p className="rounded bg-slate-100 px-2 py-1 text-sm font-medium">
+        <p className={statusBadge(status)}>
           <span className="sr-only">Status: </span>
           {status}
         </p>
@@ -90,28 +90,28 @@ export default function ReviewItem({
 
       <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         <div className="flex gap-1">
-          <dt className="text-slate-600">Author:</dt>
+          <dt className="text-zinc-400">Author:</dt>
           <dd className="wrap-anywhere">{author}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="text-slate-600">AI tool:</dt>
+          <dt className="text-zinc-400">AI tool:</dt>
           <dd>{ai_tool}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="text-slate-600">Department:</dt>
+          <dt className="text-zinc-400">Department:</dt>
           <dd className="wrap-anywhere">{departmentName}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="text-slate-600">Hours saved per week:</dt>
+          <dt className="text-zinc-400">Hours saved per week:</dt>
           <dd className="wrap-anywhere">{hours_saved_per_week}</dd>
         </div>
         <div className="w-full">
-          <dt className="text-slate-600">Problem:</dt>
+          <dt className="text-zinc-400">Problem:</dt>
           <dd className="whitespace-pre-line wrap-anywhere">{problem}</dd>
         </div>
         {manager_comment?.trim() && (
           <div className="w-full">
-            <dt className="text-slate-600">Manager comment:</dt>
+            <dt className="text-zinc-400">Manager comment:</dt>
             <dd className="whitespace-pre-line wrap-anywhere">{manager_comment}</dd>
           </div>
         )}
@@ -120,7 +120,7 @@ export default function ReviewItem({
       <form
         noValidate
         onSubmit={handleSubmit}
-        className="mt-4 space-y-3 border-t border-slate-200 pt-4"
+        className="mt-4 space-y-3 border-t border-white/10 pt-4"
       >
         <div>
           <label htmlFor={`${id}-status`} className="block text-sm font-medium">
@@ -154,12 +154,12 @@ export default function ReviewItem({
           />
           <p
             id={`${id}-count`}
-            className={`mt-1 text-sm ${length > MAX_COMMENT_LENGTH ? 'text-red-700' : 'text-slate-600'}`}
+            className={`mt-1 text-sm ${length > MAX_COMMENT_LENGTH ? 'text-red-400' : 'text-zinc-400'}`}
           >
             {length} / {MAX_COMMENT_LENGTH} characters
           </p>
           {error && (
-            <p id={`${id}-error`} className="mt-1 text-sm text-red-700">
+            <p id={`${id}-error`} className="mt-1 text-sm text-red-400">
               {error}
             </p>
           )}
@@ -177,7 +177,7 @@ export default function ReviewItem({
           </p>
         )}
         {/* Always present, because screen readers announce only changes inside it. */}
-        <p role="status" className="text-sm text-green-800">
+        <p role="status" className="text-sm text-lime-300">
           {result === 'saved' ? 'Review saved.' : ''}
         </p>
 

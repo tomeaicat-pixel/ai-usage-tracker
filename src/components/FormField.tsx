@@ -40,12 +40,12 @@ export function Field({
         'aria-describedby': [errorId, hintId].filter(Boolean).join(' ') || undefined,
       })}
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-slate-600">
+        <p id={hintId} className="mt-1 text-sm text-zinc-400">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-red-400">
           {error}
         </p>
       )}
@@ -105,7 +105,7 @@ export function PasswordField({
             aria-label={isShown ? 'Hide password' : 'Show password'}
             aria-pressed={isShown}
             onClick={() => setIsShown((shown) => !shown)}
-            className={`${FOCUS_RING} absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-600 hover:text-slate-900`}
+            className={`${FOCUS_RING} absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-400 hover:text-zinc-100`}
           >
             {isShown ? <EyeOffIcon /> : <EyeIcon />}
           </button>
