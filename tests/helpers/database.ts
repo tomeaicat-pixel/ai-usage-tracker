@@ -12,9 +12,32 @@ const SUPABASE = `
   create role supabase_auth_admin nologin;
 
   create schema auth;
+  -- The columns of Supabase's own table that the sample data script writes.
+  -- The text columns have no default here, so a script that leaves one out
+  -- leaves it null, which breaks the real Users page and login.
   create table auth.users (
     id uuid primary key default gen_random_uuid(),
-    raw_user_meta_data jsonb
+    instance_id uuid,
+    aud text,
+    role text,
+    email text unique,
+    encrypted_password text,
+    email_confirmed_at timestamptz,
+    confirmation_token text,
+    recovery_token text,
+    email_change_token_new text,
+    email_change text,
+    email_change_token_current text,
+    phone text unique,
+    phone_change text,
+    phone_change_token text,
+    reauthentication_token text,
+    raw_app_meta_data jsonb,
+    raw_user_meta_data jsonb,
+    is_sso_user boolean not null default false,
+    is_anonymous boolean not null default false,
+    created_at timestamptz,
+    updated_at timestamptz
   );
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
@@ -43,6 +66,8 @@ export interface TestDatabase {
   as: (userId: string) => Query
   /** Signs a user up the way Supabase Auth does, and returns their id. */
   signUp: (metadata?: Row | null) => Promise<string>
+  /** Runs a whole SQL file as the SQL editor does. */
+  runFile: (path: string) => Promise<void>
   /** Applies the migrations that have not run yet, optionally stopping before one. */
   migrate: (options?: { before?: string }) => Promise<void>
   close: () => Promise<void>
@@ -73,6 +98,15 @@ export async function createDatabase(): Promise<TestDatabase> {
         [metadata],
       )
       return String(user.id)
+    },
+    runFile: async (path) => {
+      try {
+        await db.exec(readFileSync(path, 'utf8'))
+      } finally {
+        // A failed statement leaves its transaction open, as in the SQL
+        // editor, until it is rolled back. Outside one, this only warns.
+        await db.exec('rollback')
+      }
     },
     migrate: async ({ before } = {}) => {
       if (before && !pending.includes(before)) throw new Error(`No pending migration ${before}`)
