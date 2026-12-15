@@ -230,3 +230,54 @@ describe('use cases by status', () => {
     ])
   })
 })
+
+describe('hours saved by department', () => {
+  const TITLE = 'Hours saved by department'
+  const FINANCE = '00000000-0000-4000-8000-00000000000c'
+
+  it('adds up In use hours by the department on the use case, every department listed', async () => {
+    tables.departments.push({ id: FINANCE, name: 'Finance' })
+    addCase({ status: 'In use', department_id: IT, hours_saved_per_week: 0.1 })
+    addCase({ status: 'In use', department_id: IT, hours_saved_per_week: 0.2, ai_tool: 'Other' })
+    addCase({ status: 'In use', department_id: SALES, hours_saved_per_week: 4 })
+    addCase({ status: 'Testing', department_id: FINANCE, hours_saved_per_week: 50 })
+    addCase({ status: 'Rejected', department_id: IT, hours_saved_per_week: 50 })
+    renderAt('/dashboard')
+
+    const card = await findCard(TITLE)
+    expect(card).toHaveAccessibleDescription(
+      'Hours saved per week of use cases with status In use, by the department on the use case. Adds up to the total.',
+    )
+    expect(rowsOf(card)).toEqual([
+      ['Sales', '4', '1'],
+      ['IT', '0.3', '2'],
+      ['Finance', '0', '0'],
+    ])
+    expect(await findCard('Hours saved per week')).toHaveTextContent('In use.4.3')
+  })
+
+  it('sorts departments with the same hours by name', async () => {
+    tables.departments.push({ id: FINANCE, name: 'Finance' })
+    // 0.1 + 0.2 is slightly more than 0.3, but shows as the same hours.
+    addCase({ status: 'In use', department_id: SALES, hours_saved_per_week: 0.1 })
+    addCase({ status: 'In use', department_id: SALES, hours_saved_per_week: 0.2 })
+    addCase({ status: 'In use', department_id: IT, hours_saved_per_week: 0.3 })
+    renderAt('/dashboard')
+
+    expect(rowsOf(await findCard(TITLE)).map(([name]) => name)).toEqual([
+      'IT',
+      'Sales',
+      'Finance',
+    ])
+  })
+
+  it('shows a note when there are no departments', async () => {
+    tables.departments = []
+    addCase({ status: 'In use' })
+    renderAt('/dashboard')
+
+    const card = await findCard(TITLE)
+    expect(card).toHaveTextContent('There are no departments yet.')
+    expect(within(card).queryByRole('table')).not.toBeInTheDocument()
+  })
+})

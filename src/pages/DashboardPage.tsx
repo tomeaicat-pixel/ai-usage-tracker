@@ -7,6 +7,7 @@ import {
   countByStatus,
   formatHours,
   hasInUse,
+  hoursByDepartment,
   loadDashboardData,
   totalInUseHours,
   type DashboardData,
@@ -15,7 +16,7 @@ import {
 // The user id only makes the page load again for another login.
 const load = (_userId: string) => loadDashboardData()
 
-function Cards({ useCases }: DashboardData) {
+function Cards({ useCases, departments }: DashboardData) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <DashboardCard
@@ -33,6 +34,23 @@ function Cards({ useCases }: DashboardData) {
           headers={['Status', 'Use cases']}
           rows={countByStatus(useCases).map(({ status, count }) => [status, String(count)])}
         />
+      </DashboardCard>
+      <DashboardCard
+        title="Hours saved by department"
+        label="Hours saved per week of use cases with status In use, by the department on the use case. Adds up to the total."
+      >
+        {departments.length === 0 ? (
+          <CardNote>There are no departments yet.</CardNote>
+        ) : (
+          <CardTable
+            headers={['Department', 'Hours saved per week', 'Use cases In use']}
+            rows={hoursByDepartment(useCases, departments).map(({ name, hours, count }) => [
+              name,
+              formatHours(hours),
+              String(count),
+            ])}
+          />
+        )}
       </DashboardCard>
     </div>
   )

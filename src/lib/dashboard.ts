@@ -86,3 +86,24 @@ export function countByStatus(
     count: useCases.filter((useCase) => useCase.status === status).length,
   }))
 }
+
+// Compared as shown, so floating point noise cannot break a tie.
+const roundHours = (hours: number) => Math.round(hours * 100) / 100
+
+/**
+ * Hours and number of use cases In use for every department, zeros included,
+ * by the department on the use case. Sorted by hours, highest first, then by
+ * name. The hours add up to totalInUseHours.
+ */
+export function hoursByDepartment(
+  useCases: DashboardUseCase[],
+  departments: Department[],
+): { name: string; hours: number; count: number }[] {
+  const rows = departments.map(({ id, name }) => {
+    const inUse = useCases.filter((useCase) => isInUse(useCase) && useCase.department_id === id)
+    return { name, hours: totalInUseHours(inUse), count: inUse.length }
+  })
+  return rows.sort(
+    (a, b) => roundHours(b.hours) - roundHours(a.hours) || a.name.localeCompare(b.name),
+  )
+}
