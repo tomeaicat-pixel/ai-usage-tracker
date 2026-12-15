@@ -62,7 +62,8 @@ Do not rename these tables or columns. Adding columns is allowed.
 
 - **departments**: `id`, `name`
 - **profiles**: `id` (references `auth.users`), `full_name`, `department_id`, `role`, `created_at`
-- **use_cases**: `id`, `user_id` (references `profiles`), `title`, `problem`, `ai_tool`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
+- **use_cases**: `id`, `user_id` (references `profiles`), `title`, `problem`, `ai_tool`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `screenshot_path`, `created_at`, `updated_at`
+- Storage bucket **use-case-screenshots** (private): one optional image per use case, at `<author's user id>/<random name>`. `screenshot_path` must start with the author's folder (a check constraint). Its 5 MB limit and image types must match `src/lib/screenshots.ts`.
 
 Every `id`, `user_id` and `department_id` is a `uuid`. Use them as strings in the frontend, and sort departments by `name`, because their ids have no meaningful order.
 
@@ -89,6 +90,7 @@ Security lives in the database. Hiding a button or redirecting a route is only f
 - Managers can read all use cases, but on other people's they change only `status` and `manager_comment`.
 - Users cannot change their own `role`, and for now nothing else in their profile. New profiles always get `employee`, whatever the sign-up request contains.
 - All logged-in users can read `departments`. Logged-out visitors cannot.
+- Screenshots: users upload, read and delete files only in their own folder; managers can also read files attached to a use case; visitors can do nothing. Supabase turns on RLS for `storage.objects` itself, so the migration only adds policies. Show images through signed links (one hour), never public ones.
 - Helper and trigger functions live in the `private` schema, which the API does not expose. Use `private.is_manager()` in policies instead of querying `profiles`, which would recurse.
 - The frontend uses only the anon (publishable) key. The `service_role` key never goes into the code, the repository or Netlify.
 - Never commit `.env`. `.env.example` has variable names only.
@@ -102,6 +104,7 @@ When a change touches the database, test in `tests/database.test.ts` that forbid
 - Total hours saved and hours by department count only use cases with status `In use`.
 - The dashboard loads all use cases with only the columns it needs, page by page until a page comes back empty (the project's row limit may be below the page size), and computes every number in the app. There is no database view or function for it.
 - Department totals use the department on the use case, not the author's profile.
+- Saving or deleting a use case uploads its new screenshot first and deletes the file that is no longer attached afterwards. A failed file deletion never fails the save; a failed save deletes the new upload.
 - Every page that loads data has loading, empty and error states.
 - To add a number to the manager dashboard, follow the `new-dashboard-card` skill: one card per number, with a label line that says what it counts.
 - Get the Supabase client with `getSupabase()` from `src/lib/supabase.ts`, and call it only when it is needed, not at module level. It throws an error naming any missing variable, so a call at module level would break every page.

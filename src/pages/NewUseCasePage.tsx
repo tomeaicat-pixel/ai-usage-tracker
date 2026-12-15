@@ -11,8 +11,12 @@ export default function NewUseCasePage() {
       <UseCaseForm
         submitLabel="Add use case"
         successNotice="Use case added."
-        onSave={async (input) => {
-          await createUseCase(userId, input)
+        onSave={async (input, screenshot) => {
+          await createUseCase(
+            userId,
+            input,
+            screenshot.action === 'replace' ? screenshot.file : undefined,
+          )
           return true
         }}
       />

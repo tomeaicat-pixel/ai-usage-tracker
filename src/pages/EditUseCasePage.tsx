@@ -34,9 +34,12 @@ export default function EditUseCasePage() {
       {useCase.status === 'ready' && useCase.data ? (
         <UseCaseForm
           initial={useCase.data}
+          initialScreenshot={useCase.data.screenshot_path}
           submitLabel="Save changes"
           successNotice="Use case saved."
-          onSave={(input) => updateUseCase(userId, id, input)}
+          onSave={(input, screenshot) =>
+            updateUseCase(userId, id, input, screenshot, useCase.data?.screenshot_path ?? null)
+          }
           onMissing={() => setMissingId(id)}
         />
       ) : (

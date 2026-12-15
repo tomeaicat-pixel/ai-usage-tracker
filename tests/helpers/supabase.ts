@@ -210,6 +210,34 @@ class QueryBuilder implements PromiseLike<DataResponse> {
   }
 }
 
+/** The files in Storage, by bucket and path. */
+export const files = new Map<string, File>()
+
+type StorageRequest =
+  | { action: 'upload'; bucket: string; path: string; file: File }
+  | { action: 'remove'; bucket: string; paths: string[] }
+  | { action: 'signedUrl'; bucket: string; path: string }
+
+interface StorageResponse {
+  data: { signedUrl: string } | null
+  error: Error | null
+}
+
+const storageDefault = async (request: StorageRequest): Promise<StorageResponse> => {
+  const key = (path: string) => `${request.bucket}/${path}`
+  if (request.action === 'upload') {
+    if (files.has(key(request.path))) return { data: null, error: new Error('Duplicate') }
+    files.set(key(request.path), request.file)
+    return { data: null, error: null }
+  }
+  if (request.action === 'remove') {
+    for (const path of request.paths) files.delete(key(path))
+    return { data: null, error: null }
+  }
+  if (!files.has(key(request.path))) return { data: null, error: new Error('Not found') }
+  return { data: { signedUrl: `https://storage.test/${key(request.path)}?token=1` }, error: null }
+}
+
 type Result<T extends (...args: never[]) => Promise<{ error: unknown }>> = Promise<
   Omit<Awaited<ReturnType<T>>, 'error'> & { error: Error | null }
 >
@@ -222,6 +250,8 @@ export const requests = {
   readRole: vi.fn<typeof readRoleDefault>(),
   /** Every request to the use_cases and departments tables. */
   data: vi.fn<typeof dataDefault>(),
+  /** Every request to Storage. */
+  storage: vi.fn<typeof storageDefault>(),
 }
 
 export function resetSupabase() {
@@ -233,6 +263,8 @@ export function resetSupabase() {
   setupError = null
   tables.use_cases = []
   tables.departments = []
+  files.clear()
+  requests.storage.mockReset().mockImplementation(storageDefault)
   limits.maxRows = 1000
   requests.data.mockReset().mockImplementation(dataDefault)
   requests.signUp.mockReset().mockImplementation(signUpDefault)
@@ -259,6 +291,17 @@ const client = {
       })
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } }
     },
+  },
+  storage: {
+    from: (bucket: string) => ({
+      upload: (path: string, file: File, _options?: unknown) =>
+        requests.storage({ action: 'upload', bucket, path, file }),
+      remove: (paths: string[]) => requests.storage({ action: 'remove', bucket, paths }),
+      createSignedUrl: async (path: string, _seconds: number) => {
+        const { data, error } = await requests.storage({ action: 'signedUrl', bucket, path })
+        return error ? { data: null, error } : { data: data as { signedUrl: string }, error }
+      },
+    }),
   },
   from: (table: string) => {
     if (table === 'use_cases' || table === 'departments') return new QueryBuilder(table)
